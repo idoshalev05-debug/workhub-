@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorkHub — מרחב עבודה ארגוני</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/lucide@0.379.0/dist/umd/lucide.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+<style>
+  html, body, #root { height: 100%; margin: 0; }
+  body { background: #0b0f14; font-family: 'Heebo', system-ui, sans-serif; }
+  #loading { color:#8b97a8; display:grid; place-items:center; height:100%; font-size:15px; }
+</style>
+</head>
+<body>
+<div id="root"><div id="loading">טוען את WorkHub…</div></div>
+<script type="text/babel" data-presets="react">
+
+const { useState, useRef, useEffect } = React;
+const h = React.createElement;
+
+function lucideStore() {
+  const L = window.lucide || {};
+  return L.icons || L.default || L;
+}
+
+function toReactAttrs(attrs) {
+  const out = {};
+  for (const k in attrs) {
+    const ck = k.replace(/-([a-z])/g, function(_, c){ return c.toUpperCase(); });
+    out[ck] = attrs[k];
+  }
+  return out;
+}
+
+function iconChildren(node) {
+  if (!node || !Array.isArray(node)) return null;
+  const kids = node[2];
+  if (!Array.isArray(kids)) return null;
+  return kids.map(function(c, i) {
+    if (!Array.isArray(c)) return null;
+    return h(c[0], Object.assign({ key: i }, toReactAttrs(c[1] || {})));
+  }).filter(Boolean);
+}
+
+function makeIcon(name) {
+  return function Icon(props) {
+    const p = props || {};
+    const size = p.size || 24, color = p.color || "currentColor";
+    const strokeWidth = p.strokeWidth || 2, style = p.style || {};
+    const extra = {}; for (const k in p) { if (["size","color","strokeWidth","style"].indexOf(k) < 0) extra[k] = p[k]; }
+    const store = lucideStore();
+    const node = store[name];
+    const kids = iconChildren(node);
+    return h("svg", Object.assign({
+      xmlns: "http://www.w3.org/2000/svg",
+      width: size, height: size, viewBox: "0 0 24 24",
+      fill: "none", stroke: color, strokeWidth: strokeWidth,
+      strokeLinecap: "round", strokeLinejoin: "round", style: style,
+    }, extra), kids || h("rect", { x: 4, y: 4, width: 16, height: 16, rx: 3 }));
+  };
+}
+
+const LayoutDashboard = makeIcon("LayoutDashboard");
+const MessagesSquare  = makeIcon("MessagesSquare");
+const FolderKanban   = makeIcon("FolderKanban");
+const MapPin         = makeIcon("MapPin");
+const Sparkles       = makeIcon("Sparkles");
+const Send           = makeIcon("Send");
+const Search         = makeIcon("Search");
+const Bell           = makeIcon("Bell");
+const Settings       = makeIcon("Settings");
+const Plus           = makeIcon("Plus");
+const ChevronLeft    = makeIcon("ChevronLeft");
+const Users          = makeIcon("Users");
+const Wrench         = makeIcon("Wrench");
+const Snowflake      = makeIcon("Snowflake");
+const Phone          = makeIcon("Phone");
+const Clock          = makeIcon("Clock");
+const CheckCircle2   = makeIcon("CheckCircle2");
+const Circle         = makeIcon("Circle");
+const AlertTriangle  = makeIcon("AlertTriangle");
+const TrendingUp     = makeIcon("TrendingUp");
+const Activity       = makeIcon("Activity");
+const MoreHorizontal = makeIcon("MoreHorizontal");
+const Paperclip      = makeIcon("Paperclip");
+const Smile          = makeIcon("Smile");
+const Hash           = makeIcon("Hash");
+const Radio          = makeIcon("Radio");
+const Navigation     = makeIcon("Navigation");
+const Calendar       = makeIcon("Calendar");
+const Filter         = makeIcon("Filter");
+const ArrowUpRight   = makeIcon("ArrowUpRight");
+const Zap            = makeIcon("Zap");
+const Menu           = makeIcon("Menu");
+const X              = makeIcon("X");
+const Hammer         = makeIcon("Hammer");
+const Monitor        = makeIcon("Monitor");
+const Package        = makeIcon("Package");
+const Building2      = makeIcon("Building2");
+const Coffee         = makeIcon("Coffee");
+const Lock           = makeIcon("Lock");
+const LogIn          = makeIcon("LogIn");
+const Eye            = makeIcon("Eye");
+const EyeOff         = makeIcon("EyeOff");
+const LogOut         = makeIcon("LogOut");
+const Code           = makeIcon("Code");
+const ChevronRight   = makeIcon("ChevronRight");
+
+/* ============================================================
+   צבעים, גופן
+   ============================================================ */
+
+const C = {
+  bg: "#0b0f14",
+  panel: "#111722",
+  panel2: "#161e2b",
+  line: "#1f2937",
+  lineSoft: "#1a2230",
+  text: "#e7edf5",
+  sub: "#8b97a8",
+  faint: "#5a6678",
+  brand: "#38bdf8",
+  brand2: "#0ea5e9",
+  warm: "#fb923c",
+  good: "#34d399",
+  warn: "#fbbf24",
+  bad: "#fb7185",
+  violet: "#a78bfa",
+};
+
+const FONT = `'Heebo', 'Assistant', system-ui, sans-serif`;
+
+/* ============================================================
+   נתוני הדגמה (קבועים לכל התעשיות)
+   ============================================================ */
+
+const demoEmployees = [
+  { id: 1, name: "דנה לוי",  role: "מנהלת תפעול",   color: C.brand,  initials: "דל", status: "במשרד" },
+  { id: 2, name: "אבי כהן",  role: "ראש צוות שטח",  color: C.warm,   initials: "אכ", status: "בשטח"  },
+  { id: 3, name: "מאיה ברק", role: "מכירות",         color: C.violet, initials: "מב", status: "במשרד" },
+  { id: 4, name: "יוסי פרץ", role: "טכנאי",          color: C.good,   initials: "יפ", status: "בשטח"  },
+  { id: 5, name: "נועה גל",  role: "שיווק",          color: C.bad,    initials: "נג", status: "מנותקת"},
+  { id: 6, name: "רון אלון", role: "קבלן משנה",      color: C.warn,   initials: "רא", status: "בשטח"  },
+];
+
+const channels = [
+  { id: "c1", name: "כללי - כל החברה",  icon: Hash,      unread: 0, members: 24 },
+  { id: "c2", name: "צוות שטח",          icon: Wrench,    unread: 3, members: 8  },
+  { id: "c3", name: "מכירות ושיווק",     icon: TrendingUp, unread: 0, members: 5 },
+  { id: "c4", name: "התרעות דחופות",     icon: Radio,     unread: 1, members: 24 },
+];
+
+const dms = [
+  { id: 2, name: "אבי כהן",  color: C.warm,   initials: "אכ", last: "סיכמתי הכל עם הלקוח",       time: "12:41", unread: 2, online: true  },
+  { id: 3, name: "מאיה ברק", color: C.violet, initials: "מב", last: "שלחתי לך הצעת מחיר ללקוח",   time: "11:08", unread: 0, online: true  },
+  { id: 4, name: "יוסי פרץ", color: C.good,   initials: "יפ", last: "צריך אישור לפני שממשיכים",   time: "אתמול", unread: 0, online: false },
+  { id: 6, name: "רון אלון", color: C.warn,   initials: "רא", last: "מתי מגיע הציוד לאתר?",       time: "אתמול", unread: 0, online: true  },
+];
+
+const seedMessages = {
+  2: [
+    { me: false, t: "בוקר טוב דנה, יוצא עכשיו לפגישת לקוח בתל אביב", time: "08:14" },
+    { me: true,  t: "מצוין אבי, הלקוח מחכה. עדכן כשאתה שם",           time: "08:15" },
+    { me: false, t: "הגעתי, מתחיל לעבור על הדרישות איתם",              time: "10:02" },
+    { me: false, t: "סיכמנו הכל 👍 שולח לך סיכום פגישה בהמשך",        time: "12:41" },
+    { me: true,  t: "אלוף. תעדכן את המשימות בפרויקט",                  time: "12:42" },
+  ],
+};
+
+const projects = [
+  { id:"p1", name:"השקת אפליקציית מובייל",    client:"פינטק סטארטאפ",  progress:72, status:"בעבודה",       color:C.brand,  due:"12 ביוני",  team:[2,4,6], tasks:{done:18,total:25}, desc:"פיתוח ושחרור גרסה 2.0 לאנדרואיד ו-iOS" },
+  { id:"p2", name:'בניית מרכז לוגיסטי',       client:'חברת נדל"ן',     progress:35, status:"בעבודה",       color:C.warm,   due:"28 ביוני",  team:[2,4],   tasks:{done:7, total:20}, desc:'הקמת מחסן אוטומטי 8,000 מ"ר כולל תשתיות' },
+  { id:"p3", name:"קמפיין שיווק רבעוני",       client:"מותג צריכה",     progress:90, status:"כמעט הושלם",  color:C.good,   due:"1 ביוני",   team:[3,5],   tasks:{done:27,total:30}, desc:"אסטרטגיית דיגיטל ותוכן ל-30 ערוצים" },
+  { id:"p4", name:"הצעת מחיר - לקוח ארגוני",  client:"תאגיד",          progress:15, status:"תכנון",        color:C.violet, due:"15 ביולי",  team:[3,1],   tasks:{done:2, total:12}, desc:"אפיון פתרון מקצה-לקצה ובניית הצעה" },
+];
+
+const sites = [
+  { id:1, name:'אתר לקוח - ת"א', city:"תל אביב",      worker:2, x:58, y:42, status:"פעיל"  },
+  { id:2, name:"אתר בנייה",        city:"פתח תקווה",    worker:4, x:66, y:36, status:"פעיל"  },
+  { id:3, name:"פגישת לקוח",       city:"תל אביב",      worker:6, x:54, y:50, status:"פעיל"  },
+  { id:4, name:"משרד ראשי",        city:"ראשון לציון",  worker:null, x:48, y:60, status:"מחסן" },
+];
+
+const aiSeed = [
+  { me: false, t: "שלום 👋 אני העוזר החכם של WorkHub. אני יכול לסכם עדכוני צוות, לתכנן פרויקטים ולבנות תהליכי עבודה. במה אתחיל?" },
+];
+
+const aiSuggestions = [
+  "סכם לי את עדכוני הצוות מהיום",
+  "מי הטכנאים הזמינים מחר?",
+  "בנה תוכנית עבודה לפרויקט המובייל",
+  "אילו פרויקטים בסיכון לאיחור?",
+];
+
+/* ============================================================
+   תעשיות ותפקידים
+   ============================================================ */
+
+const INDUSTRIES = [
+  {
+    id: "ac",
+    name: "מיזוג אוויר",
+    Icon: Snowflake,
+    color: "#38bdf8",
+    desc: "שירות, התקנה ותחזוקת מזגנים ומערכות קירור",
+    company: 'קרירות טק בע"מ',
+    employees: [
+      { id:1, name:"דנה לוי",   role:'מנכ"לית',        level:"admin",   color:"#38bdf8", initials:"דל", status:"במשרד", password:"dana1"   },
+      { id:2, name:"אבי כהן",   role:"מנהל תפעול",     level:"manager", color:"#fb923c", initials:"אכ", status:"בשטח",  password:"avi1"    },
+      { id:3, name:"מאיה ברק",  role:"מנהלת מכירות",   level:"sales",   color:"#a78bfa", initials:"מב", status:"במשרד", password:"maya1"   },
+      { id:4, name:"יוסי פרץ",  role:"טכנאי בכיר",     level:"worker",  color:"#34d399", initials:"יפ", status:"בשטח",  password:"yosi1"   },
+      { id:5, name:"רון אלון",  role:"טכנאי",           level:"worker",  color:"#fbbf24", initials:"רא", status:"בשטח",  password:"ron1"    },
+    ],
+  },
+  {
+    id: "construction",
+    name: "קבלנות בנייה",
+    Icon: Hammer,
+    color: "#fb923c",
+    desc: "ניהול פרויקטי בנייה, שיפוצים ותשתיות",
+    company: 'בנה ועולם קבלנות בע"מ',
+    employees: [
+      { id:1, name:"שמעון דוד",    role:'מנכ"ל',            level:"admin",   color:"#fb923c", initials:"שד", status:"במשרד", password:"shimon1" },
+      { id:2, name:"רחל מזרחי",    role:"מנהלת פרויקטים",   level:"manager", color:"#38bdf8", initials:"רמ", status:"בשטח",  password:"rachel1" },
+      { id:3, name:"לימור אוחיון", role:"מנהלת כספים",      level:"manager", color:"#a78bfa", initials:"לא", status:"במשרד", password:"limor1"  },
+      { id:4, name:"משה לוי",      role:"קבלן ראשי",        level:"worker",  color:"#34d399", initials:"מל", status:"בשטח",  password:"moshe1"  },
+      { id:5, name:"ניר חסון",     role:"עובד שטח",         level:"worker",  color:"#fbbf24", initials:"נח", status:"בשטח",  password:"nir1"    },
+    ],
+  },
+  {
+    id: "tech",
+    name: "הייטק",
+    Icon: Monitor,
+    color: "#a78bfa",
+    desc: "פיתוח תוכנה, סטארטאפים וחברות טכנולוגיה",
+    company: "NovaTech Ltd.",
+    employees: [
+      { id:1, name:"אור שפירא",    role:'מנכ"ל ומייסד',    level:"admin",   color:"#a78bfa", initials:"אש", status:"במשרד",   password:"or1"     },
+      { id:2, name:"נועם גל",      role:"מנהל מוצר",       level:"manager", color:"#38bdf8", initials:"נג", status:"במשרד",   password:"noam1"   },
+      { id:3, name:"שני אברהם",    role:"מעצבת UX",        level:"sales",   color:"#fbbf24", initials:"שא", status:"במשרד",   password:"shani1"  },
+      { id:4, name:"תמר כץ",       role:"מפתחת בכירה",     level:"worker",  color:"#34d399", initials:"תכ", status:"מנותקת",  password:"tamar1"  },
+      { id:5, name:"עידן בן-דוד",  role:"מפתח Full Stack", level:"worker",  color:"#fb923c", initials:"עב", status:"במשרד",   password:"idan1"   },
+    ],
+  },
+  {
+    id: "logistics",
+    name: "לוגיסטיקה",
+    Icon: Package,
+    color: "#34d399",
+    desc: "הובלות, שינוע וניהול שרשרת אספקה",
+    company: 'מהיר לוגיסטיקס בע"מ',
+    employees: [
+      { id:1, name:"גיל שוחט",    role:'מנכ"ל',             level:"admin",   color:"#34d399", initials:"גש", status:"במשרד", password:"gil1"    },
+      { id:2, name:"חני רוסו",    role:"מנהלת תפעול",       level:"manager", color:"#38bdf8", initials:"חר", status:"במשרד", password:"hani1"   },
+      { id:3, name:"דינה פרידמן", role:"מנהלת מכירות",      level:"sales",   color:"#a78bfa", initials:"דפ", status:"במשרד", password:"dina1"   },
+      { id:4, name:"בוריס ורד",   role:"נהג/שליח בכיר",    level:"worker",  color:"#fb923c", initials:"בו", status:"בשטח",  password:"boris1"  },
+      { id:5, name:"רמי עזרא",    role:"נהג משאית",         level:"worker",  color:"#fbbf24", initials:"רע", status:"בשטח",  password:"rami1"   },
+    ],
+  },
+  {
+    id: "realestate",
+    name: 'נדל"ן',
+    Icon: Building2,
+    color: "#fb7185",
+    desc: "תיווך, מכירה והשכרה של נכסים",
+    company: 'בית ועוד סוכנות נדל"ן',
+    employees: [
+      { id:1, name:"ורד שלמה",    role:'מנכ"לית',           level:"admin",   color:"#fb7185", initials:"וש", status:"במשרד",  password:"vered1"  },
+      { id:2, name:"אמיר נחמני",  role:"מנהל סניף",         level:"manager", color:"#38bdf8", initials:"אנ", status:"בשטח",   password:"amir1"   },
+      { id:3, name:"ליאת מור",    role:"מתווכת בכירה",      level:"sales",   color:"#34d399", initials:"למ", status:"בפגישה", password:"liat1"   },
+      { id:4, name:"יונתן קפלן",  role:"מתווך",             level:"sales",   color:"#fbbf24", initials:"יק", status:"בשטח",   password:"yoni1"   },
+      { id:5, name:"מיכל דרור",   role:"מנהלת משרד",        level:"manager", color:"#a78bfa", initials:"מד", status:"במשרד",  password:"michal1" },
+    ],
+  },
+  {
+    id: "restaurant",
+    name: "מסעדנות",
+    Icon: Coffee,
+    color: "#fbbf24",
+    desc: "מסעדות, בתי קפה ועסקי אוכל ובילוי",
+    company: "מסעדת הכרם",
+    employees: [
+      { id:1, name:"ז'ק בן-סימון", role:'שף ומנכ"ל',       level:"admin",   color:"#fbbf24", initials:"זב", status:"פעיל",   password:"jack1"   },
+      { id:2, name:"נטע כהן",      role:"מנהלת אולם",       level:"manager", color:"#fb923c", initials:"נכ", status:"פעילה",  password:"neta1"   },
+      { id:3, name:"רון אבידן",    role:"מנהל שיווק",       level:"sales",   color:"#a78bfa", initials:"רא", status:"במשרד",  password:"ron1"    },
+      { id:4, name:"מרסל אוחנה",   role:"שף תחנה",          level:"worker",  color:"#34d399", initials:"מא", status:"פעיל",   password:"marcel1" },
+      { id:5, name:"ספיר לוי",     role:"מלצרית",           level:"worker",  color:"#fb7185", initials:"סל", status:"פעילה",  password:"sapir1"  },
+    ],
+  },
+];
+
+const NAV_PERMS = {
+  admin:   ["dashboard", "chat", "projects", "tracking", "ai"],
+  manager: ["dashboard", "chat", "projects", "tracking", "ai"],
+  sales:   ["projects",  "chat", "ai"],
+  worker:  ["tracking",  "chat"],
+};
+
+const LEVEL_LABEL = {
+  admin:   'מנכ"ל / בעלים',
+  manager: "מנהל",
+  sales:   "מכירות / עיצוב",
+  worker:  "עובד שטח",
+};
+
+/* ============================================================
+   אטומים
+   ============================================================ */
+
+function Avatar({ p, size = 38, ring }) {
+  return (
+    <div style={{
+      width: size, height: size, borderRadius: 12, flexShrink: 0,
+      background: `linear-gradient(135deg, ${p.color}, ${p.color}99)`,
+      display: "grid", placeItems: "center", color: "#0b0f14",
+      fontWeight: 800, fontSize: size * 0.36, letterSpacing: "-0.5px",
+      boxShadow: ring ? `0 0 0 2px ${C.panel}, 0 0 0 4px ${p.color}` : "none",
+    }}>{p.initials}</div>
+  );
+}
+
+function StatusDot({ status }) {
+  const m = {
+    "בשטח": C.warm, "במשרד": C.good,
+    "מנותקת": C.faint, "מנותק": C.faint,
+    "בפגישה": C.violet,
+    "פעיל": C.good, "פעילה": C.good,
+  };
+  return <span style={{ width: 8, height: 8, borderRadius: 99, background: m[status] || C.faint, display: "inline-block", boxShadow: `0 0 8px ${m[status] || "transparent"}` }} />;
+}
+
+function Pill({ children, color = C.brand, soft }) {
+  return (
+    <span style={{
+      fontSize: 11.5, fontWeight: 700, padding: "3px 10px", borderRadius: 99,
+      color: soft ? color : "#0b0f14",
+      background: soft ? `${color}1f` : color,
+      border: soft ? `1px solid ${color}33` : "none",
+      whiteSpace: "nowrap",
+    }}>{children}</span>
+  );
+}
+
+/* ============================================================
+   סרגל צד
+   ============================================================ */
+
+function Sidebar({ active, setActive, collapsed, onClose, userLevel, currentUser, industryColor, onLogout }) {
+  const allowed = NAV_PERMS[userLevel] || NAV_PERMS.worker;
+  const allItems = [
+    { id: "dashboard", label: "לוח בקרה",        icon: LayoutDashboard },
+    { id: "chat",      label: "תקשורת",           icon: MessagesSquare, badge: 4 },
+    { id: "projects",  label: "פרויקטים",         icon: FolderKanban },
+    { id: "tracking",  label: "משמרות ומיקום",    icon: MapPin },
+    { id: "ai",        label: "עוזר AI",           icon: Sparkles, glow: true },
+  ];
+  const items = allItems.filter(it => allowed.includes(it.id));
+  const ic = industryColor || C.brand;
+
+  return (
+    <aside style={{
+      width: 264, background: C.panel, borderInlineStart: `1px solid ${C.line}`,
+      display: "flex", flexDirection: "column", flexShrink: 0,
+      position: collapsed ? "fixed" : "relative", insetInlineEnd: 0, top: 0, bottom: 0,
+      zIndex: 50, height: "100%",
+    }}>
+      {/* לוגו */}
+      <div style={{ padding: "20px 18px", display: "flex", alignItems: "center", gap: 11, borderBottom: `1px solid ${C.lineSoft}` }}>
+        <div style={{ width: 40, height: 40, borderRadius: 12, background: `linear-gradient(135deg, ${ic}, ${ic}bb)`, display: "grid", placeItems: "center", boxShadow: `0 8px 24px ${ic}44` }}>
+          <Zap size={22} color="#0b0f14" strokeWidth={2.4} />
+        </div>
+        <div style={{ lineHeight: 1.15 }}>
+          <div style={{ fontWeight: 800, fontSize: 17, color: C.text, letterSpacing: "-0.4px" }}>WorkHub</div>
+          <div style={{ fontSize: 11, color: C.faint, fontWeight: 600 }}>מרחב עבודה ארגוני</div>
+        </div>
+        <button onClick={onClose} style={{ marginInlineStart: "auto", display: collapsed ? "grid" : "none", placeItems: "center", background: "none", border: "none", color: C.sub, cursor: "pointer" }}><X size={20} /></button>
+      </div>
+
+      {/* ניווט */}
+      <nav style={{ padding: "14px 12px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ fontSize: 10.5, color: C.faint, fontWeight: 800, padding: "8px 10px 4px", letterSpacing: "0.5px" }}>תפריט ראשי</div>
+        {items.map((it) => {
+          const on = active === it.id;
+          return (
+            <button key={it.id} onClick={() => setActive(it.id)} style={{
+              display: "flex", alignItems: "center", gap: 12, padding: "11px 12px",
+              borderRadius: 11, border: "none", cursor: "pointer", textAlign: "start",
+              background: on ? `linear-gradient(90deg, ${ic}22, ${ic}08)` : "transparent",
+              color: on ? C.text : C.sub, fontFamily: FONT, fontSize: 14.5, fontWeight: on ? 700 : 600,
+              position: "relative", transition: "all .16s ease",
+            }}
+              onMouseEnter={(e) => { if (!on) { e.currentTarget.style.background = C.panel2; e.currentTarget.style.color = C.text; } }}
+              onMouseLeave={(e) => { if (!on) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = C.sub; } }}
+            >
+              {on && <span style={{ position: "absolute", insetInlineEnd: 0, top: 10, bottom: 10, width: 3, borderRadius: 99, background: ic }} />}
+              <it.icon size={19} color={on ? ic : "currentColor"} strokeWidth={on ? 2.3 : 2} style={it.glow ? { filter: `drop-shadow(0 0 6px ${ic}88)` } : {}} />
+              <span>{it.label}</span>
+              {it.badge ? <span style={{ marginInlineStart: "auto", background: C.warm, color: "#0b0f14", fontSize: 11, fontWeight: 800, borderRadius: 99, minWidth: 20, height: 20, display: "grid", placeItems: "center", padding: "0 5px" }}>{it.badge}</span> : null}
+              {it.glow && <Zap size={13} style={{ marginInlineStart: "auto", color: C.warm }} />}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* משתמש נוכחי */}
+      <div style={{ marginTop: "auto", padding: 12 }}>
+        <div style={{ background: C.panel2, borderRadius: 14, padding: 13, border: `1px solid ${C.lineSoft}` }}>
+          <div style={{ fontSize: 11.5, color: C.faint, fontWeight: 700, marginBottom: 8 }}>המשתמש שלך</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 10 }}>
+            <Avatar p={currentUser} size={36} />
+            <div style={{ lineHeight: 1.2, flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentUser.name}</div>
+              <div style={{ fontSize: 11, color: C.sub, fontWeight: 600, display: "flex", alignItems: "center", gap: 5 }}>
+                <StatusDot status={currentUser.status} /> {currentUser.role}
+              </div>
+            </div>
+          </div>
+          <button onClick={onLogout} style={{
+            width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
+            padding: "7px 0", borderRadius: 9, border: `1px solid ${C.line}`, background: "transparent",
+            color: C.sub, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+            transition: "all .15s",
+          }}
+            onMouseEnter={e => { e.currentTarget.style.background = C.bad + "18"; e.currentTarget.style.color = C.bad; e.currentTarget.style.borderColor = C.bad + "44"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = C.sub; e.currentTarget.style.borderColor = C.line; }}
+          >
+            <LogOut size={14} /> יציאה
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/* ============================================================
+   כותרת עליונה
+   ============================================================ */
+
+function TopBar({ title, sub, onMenu, children }) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", gap: 14, padding: "16px 26px",
+      borderBottom: `1px solid ${C.line}`, background: `${C.bg}cc`, backdropFilter: "blur(10px)",
+      position: "sticky", top: 0, zIndex: 20,
+    }}>
+      <button onClick={onMenu} className="wh-menu" style={{ display: "none", background: C.panel2, border: `1px solid ${C.line}`, borderRadius: 10, width: 38, height: 38, placeItems: "center", color: C.text, cursor: "pointer" }}>
+        <Menu size={19} />
+      </button>
+      <div style={{ lineHeight: 1.2 }}>
+        <h1 style={{ fontSize: 21, fontWeight: 800, color: C.text, margin: 0, letterSpacing: "-0.5px" }}>{title}</h1>
+        {sub && <div style={{ fontSize: 13, color: C.sub, marginTop: 2 }}>{sub}</div>}
+      </div>
+      <div style={{ marginInlineStart: "auto", display: "flex", alignItems: "center", gap: 10 }}>
+        {children}
+        <div style={{ position: "relative", display: "flex", alignItems: "center", background: C.panel2, border: `1px solid ${C.line}`, borderRadius: 11, padding: "0 12px", height: 40, gap: 8 }}>
+          <Search size={17} color={C.faint} />
+          <input placeholder="חיפוש..." className="wh-search" style={{ background: "none", border: "none", outline: "none", color: C.text, fontFamily: FONT, fontSize: 14, width: 150 }} />
+        </div>
+        <button className="wh-icon-btn" style={iconBtn}><Bell size={19} /><span style={{ position: "absolute", top: 8, insetInlineEnd: 9, width: 7, height: 7, borderRadius: 99, background: C.warm, border: `2px solid ${C.panel2}` }} /></button>
+      </div>
+    </div>
+  );
+}
+
+const iconBtn = {
+  position: "relative", width: 40, height: 40, borderRadius: 11,
+  background: C.panel2, border: `1px solid ${C.line}`, color: C.sub,
+  display: "grid", placeItems: "center", cursor: "pointer",
+};
+
+/* ============================================================
+   לוח בקרה
+   ============================================================ */
+
+function StatCard({ icon: Icon, label, value, delta, color, hint }) {
+  return (
+    <div style={{ ...card, padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ width: 44, height: 44, borderRadius: 13, background: `${color}1c`, display: "grid", placeItems: "center", border: `1px solid ${color}33` }}>
+          <Icon size={22} color={color} strokeWidth={2.2} />
+        </div>
+        {delta !== undefined && delta !== 0 && <Pill color={delta > 0 ? C.good : C.bad} soft>{delta > 0 ? "▲" : "▼"} {Math.abs(delta)}%</Pill>}
+      </div>
+      <div>
+        <div style={{ fontSize: 30, fontWeight: 800, color: C.text, letterSpacing: "-1px", lineHeight: 1 }}>{value}</div>
+        <div style={{ fontSize: 13.5, color: C.sub, marginTop: 6, fontWeight: 600 }}>{label}</div>
+        {hint && <div style={{ fontSize: 11.5, color: C.faint, marginTop: 3 }}>{hint}</div>}
+      </div>
+    </div>
+  );
+}
+
+function SectionHead({ title, action, onAction }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <h3 style={{ fontSize: 15.5, fontWeight: 800, color: C.text, margin: 0 }}>{title}</h3>
+      {action && <button onClick={onAction} style={{ background: "none", border: "none", color: C.brand, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT, display: "flex", alignItems: "center", gap: 3 }}>{action} <ChevronLeft size={15} /></button>}
+    </div>
+  );
+}
+
+function Dashboard({ go, currentUser }) {
+  const onShift = demoEmployees.filter(e => e.status === "בשטח" || e.status === "במשרד");
+  const firstName = currentUser.name.split(" ")[0];
+  return (
+    <div style={{ padding: 26, display: "flex", flexDirection: "column", gap: 22 }}>
+      <div style={{
+        ...card, padding: "26px 28px", position: "relative", overflow: "hidden",
+        background: `linear-gradient(120deg, ${C.panel} 40%, ${C.brand}14)`,
+      }}>
+        <div style={{ position: "absolute", insetInlineEnd: -40, top: -40, width: 220, height: 220, borderRadius: 99, background: `radial-gradient(circle, ${C.brand}22, transparent 70%)` }} />
+        <div style={{ position: "relative" }}>
+          <Pill color={C.warm} soft>יום שני · 26 במאי</Pill>
+          <h2 style={{ fontSize: 25, fontWeight: 800, color: C.text, margin: "12px 0 4px", letterSpacing: "-0.6px" }}>בוקר טוב, {firstName} ☀️</h2>
+          <p style={{ color: C.sub, fontSize: 14.5, margin: 0, maxWidth: 520 }}>יש <b style={{ color: C.text }}>3 משימות דחופות</b> פתוחות היום ו-<b style={{ color: C.text }}>2 פרויקטים</b> מתקרבים לדדליין. רוב הצוות פעיל.</p>
+          <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
+            <button onClick={() => go("ai")} style={primaryBtn}><Sparkles size={17} /> שאל את ה-AI לסיכום היום</button>
+            <button onClick={() => go("projects")} style={ghostBtn}><Plus size={17} /> פרויקט חדש</button>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 16 }}>
+        <StatCard icon={Users}       label="עובדים במשמרת"     value="4 / 6"  color={C.good}   delta={0}   hint="3 בשטח · 1 במשרד" />
+        <StatCard icon={FolderKanban} label="פרויקטים פעילים"  value="4"      color={C.brand}  delta={12}  hint="2 בסיכון לדדליין" />
+        <StatCard icon={Wrench}       label="משימות דחופות"    value="7"      color={C.warm}   delta={-8}  hint="3 פתוחות · 4 הושלמו" />
+        <StatCard icon={TrendingUp}   label="הכנסות החודש"     value="₪284K"  color={C.violet} delta={23}  hint="יעד: ₪310K" />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 16 }} className="wh-2col">
+        <div style={{ ...card, padding: 20 }}>
+          <SectionHead title="התקדמות פרויקטים" action="הצג הכל" onAction={() => go("projects")} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
+            {projects.slice(0, 4).map(p => (
+              <div key={p.id}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 7 }}>
+                  <span style={{ width: 9, height: 9, borderRadius: 3, background: p.color }} />
+                  <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{p.name}</span>
+                  <span style={{ fontSize: 12, color: C.faint, marginInlineStart: "auto" }}>{p.tasks.done}/{p.tasks.total} משימות</span>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: p.color, minWidth: 38, textAlign: "end" }}>{p.progress}%</span>
+                </div>
+                <div style={{ height: 8, borderRadius: 99, background: C.panel2, overflow: "hidden" }}>
+                  <div style={{ width: `${p.progress}%`, height: "100%", borderRadius: 99, background: `linear-gradient(90deg, ${p.color}, ${p.color}aa)`, transition: "width .6s ease" }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ ...card, padding: 20 }}>
+          <SectionHead title="מי במשמרת עכשיו" action="מפה" onAction={() => go("tracking")} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 12 }}>
+            {onShift.map(e => (
+              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 11, padding: "8px 8px", borderRadius: 11 }}
+                onMouseEnter={ev => ev.currentTarget.style.background = C.panel2}
+                onMouseLeave={ev => ev.currentTarget.style.background = "transparent"}>
+                <Avatar p={e} size={36} />
+                <div style={{ lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{e.name}</div>
+                  <div style={{ fontSize: 11.5, color: C.sub }}>{e.role}</div>
+                </div>
+                <div style={{ marginInlineStart: "auto", display: "flex", alignItems: "center", gap: 6 }}>
+                  <StatusDot status={e.status} />
+                  <span style={{ fontSize: 11.5, color: C.sub, fontWeight: 600 }}>{e.status}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   צ'אט
+   ============================================================ */
+
+function ChatView() {
+  const [activeId, setActiveId] = useState(2);
+  const [msgs, setMsgs] = useState(seedMessages);
+  const [draft, setDraft] = useState("");
+  const scrollRef = useRef(null);
+  const active = dms.find(d => d.id === activeId);
+  const list = msgs[activeId] || [];
+
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 1e9, behavior: "smooth" }); }, [activeId, list.length]);
+
+  const send = () => {
+    if (!draft.trim()) return;
+    const time = new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+    setMsgs(m => ({ ...m, [activeId]: [...(m[activeId] || []), { me: true, t: draft, time }] }));
+    setDraft("");
+    setTimeout(() => {
+      setMsgs(m => ({ ...m, [activeId]: [...(m[activeId] || []), { me: false, t: "קיבלתי, מטפל בזה 👍", time: new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" }) }] }));
+    }, 1100);
+  };
+
+  return (
+    <div style={{ display: "flex", height: "100%", minHeight: 0 }}>
+      <div className="wh-chat-list" style={{ width: 300, borderInlineStart: `1px solid ${C.line}`, display: "flex", flexDirection: "column", flexShrink: 0 }}>
+        <div style={{ padding: "16px 16px 8px" }}>
+          <div style={{ fontSize: 11, color: C.faint, fontWeight: 800, padding: "4px 6px 8px", letterSpacing: "0.4px" }}>ערוצים</div>
+          {channels.map(ch => (
+            <button key={ch.id} style={chatRow(false)}
+              onMouseEnter={e => e.currentTarget.style.background = C.panel2}
+              onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: C.panel2, display: "grid", placeItems: "center" }}>
+                <ch.icon size={17} color={C.sub} />
+              </div>
+              <div style={{ flex: 1, textAlign: "start", lineHeight: 1.25 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{ch.name}</div>
+                <div style={{ fontSize: 11, color: C.faint }}>{ch.members} חברים</div>
+              </div>
+              {ch.unread > 0 && <span style={badge}>{ch.unread}</span>}
+            </button>
+          ))}
+          <div style={{ fontSize: 11, color: C.faint, fontWeight: 800, padding: "14px 6px 8px", letterSpacing: "0.4px" }}>הודעות ישירות</div>
+          {dms.map(d => (
+            <button key={d.id} onClick={() => setActiveId(d.id)} style={chatRow(activeId === d.id)}
+              onMouseEnter={e => { if (activeId !== d.id) e.currentTarget.style.background = C.panel2; }}
+              onMouseLeave={e => { if (activeId !== d.id) e.currentTarget.style.background = "transparent"; }}>
+              <div style={{ position: "relative" }}>
+                <Avatar p={d} size={38} />
+                {d.online && <span style={{ position: "absolute", bottom: -1, insetInlineEnd: -1, width: 11, height: 11, borderRadius: 99, background: C.good, border: `2px solid ${C.bg}` }} />}
+              </div>
+              <div style={{ flex: 1, textAlign: "start", lineHeight: 1.3, minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{d.name}</span>
+                  <span style={{ fontSize: 11, color: C.faint }}>{d.time}</span>
+                </div>
+                <div style={{ fontSize: 12, color: C.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.last}</div>
+              </div>
+              {d.unread > 0 && <span style={badge}>{d.unread}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, background: `radial-gradient(circle at 70% 0%, ${C.panel}, ${C.bg})` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 22px", borderBottom: `1px solid ${C.line}` }}>
+          <Avatar p={active} size={40} />
+          <div style={{ lineHeight: 1.25 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>{active.name}</div>
+            <div style={{ fontSize: 12, color: active.online ? C.good : C.faint, fontWeight: 600 }}>{active.online ? "מחובר/ת עכשיו" : "לא מחובר/ת"}</div>
+          </div>
+          <div style={{ marginInlineStart: "auto", display: "flex", gap: 8 }}>
+            <button style={iconBtn}><Phone size={18} /></button>
+            <button style={iconBtn}><MoreHorizontal size={18} /></button>
+          </div>
+        </div>
+
+        <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: "20px 22px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {list.map((m, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: m.me ? "flex-start" : "flex-end" }}>
+              <div style={{
+                maxWidth: "68%", padding: "9px 14px", borderRadius: 16,
+                borderEndStartRadius: m.me ? 4 : 16, borderEndEndRadius: m.me ? 16 : 4,
+                background: m.me ? `linear-gradient(135deg, ${C.brand}, ${C.brand2})` : C.panel2,
+                color: m.me ? "#06212e" : C.text, fontWeight: m.me ? 600 : 500,
+                fontSize: 14, lineHeight: 1.5, border: m.me ? "none" : `1px solid ${C.line}`,
+              }}>
+                {m.t}
+                <div style={{ fontSize: 10.5, marginTop: 4, opacity: 0.65, textAlign: "start" }}>{m.time}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ padding: "14px 18px", borderTop: `1px solid ${C.line}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.panel2, border: `1px solid ${C.line}`, borderRadius: 14, padding: "6px 8px 6px 14px" }}>
+            <button style={{ ...iconBtn, width: 36, height: 36, background: "none", border: "none" }}><Paperclip size={19} /></button>
+            <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === "Enter" && send()}
+              placeholder="כתוב הודעה..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: C.text, fontFamily: FONT, fontSize: 14.5 }} />
+            <button style={{ ...iconBtn, width: 36, height: 36, background: "none", border: "none" }}><Smile size={19} /></button>
+            <button onClick={send} style={{ width: 40, height: 40, borderRadius: 11, background: `linear-gradient(135deg, ${C.brand}, ${C.brand2})`, border: "none", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: `0 4px 14px ${C.brand}55` }}>
+              <Send size={18} color="#06212e" style={{ transform: "scaleX(-1)" }} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const chatRow = (on) => ({
+  display: "flex", alignItems: "center", gap: 11, padding: "9px 10px", borderRadius: 12,
+  border: "none", cursor: "pointer", width: "100%", marginBottom: 2,
+  background: on ? `linear-gradient(90deg, ${C.brand}1c, transparent)` : "transparent",
+  transition: "background .14s",
+});
+const badge = { background: C.warm, color: "#0b0f14", fontSize: 11, fontWeight: 800, borderRadius: 99, minWidth: 20, height: 20, display: "grid", placeItems: "center", padding: "0 5px", flexShrink: 0 };
+
+/* ============================================================
+   פרויקטים
+   ============================================================ */
+
+function Projects() {
+  const [filter, setFilter] = useState("הכל");
+  const filters = ["הכל", "בעבודה", "תכנון", "כמעט הושלם"];
+  const shown = filter === "הכל" ? projects : projects.filter(p => p.status === filter);
+
+  return (
+    <div style={{ padding: 26, display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <Filter size={17} color={C.faint} />
+        {filters.map(f => (
+          <button key={f} onClick={() => setFilter(f)} style={{
+            padding: "7px 16px", borderRadius: 99, fontFamily: FONT, fontSize: 13.5, fontWeight: 700, cursor: "pointer",
+            border: `1px solid ${filter === f ? C.brand : C.line}`,
+            background: filter === f ? `${C.brand}22` : C.panel2,
+            color: filter === f ? C.brand : C.sub,
+          }}>{f}</button>
+        ))}
+        <button style={{ ...primaryBtn, marginInlineStart: "auto" }}><Plus size={17} /> פרויקט חדש</button>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(330px, 1fr))", gap: 18 }}>
+        {shown.map(p => (
+          <div key={p.id} style={{ ...card, padding: 0, overflow: "hidden", cursor: "pointer", transition: "transform .18s, border-color .18s" }}
+            onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.borderColor = `${p.color}66`; }}
+            onMouseLeave={e => { e.currentTarget.style.transform = "none"; e.currentTarget.style.borderColor = C.line; }}>
+            <div style={{ height: 5, background: `linear-gradient(90deg, ${p.color}, ${p.color}55)` }} />
+            <div style={{ padding: 20 }}>
+              <div style={{ display: "flex", alignItems: "start", justifyContent: "space-between", gap: 10 }}>
+                <div>
+                  <h3 style={{ fontSize: 16.5, fontWeight: 800, color: C.text, margin: 0, letterSpacing: "-0.3px" }}>{p.name}</h3>
+                  <div style={{ fontSize: 12.5, color: C.sub, marginTop: 3 }}>{p.client}</div>
+                </div>
+                <Pill color={p.color} soft>{p.status}</Pill>
+              </div>
+              <p style={{ fontSize: 13, color: C.sub, lineHeight: 1.5, margin: "12px 0 16px" }}>{p.desc}</p>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 7 }}>
+                <span style={{ fontSize: 12, color: C.faint, fontWeight: 600 }}>{p.tasks.done}/{p.tasks.total} משימות</span>
+                <span style={{ fontSize: 13, fontWeight: 800, color: p.color }}>{p.progress}%</span>
+              </div>
+              <div style={{ height: 8, borderRadius: 99, background: C.panel2, overflow: "hidden", marginBottom: 16 }}>
+                <div style={{ width: `${p.progress}%`, height: "100%", borderRadius: 99, background: `linear-gradient(90deg, ${p.color}, ${p.color}aa)` }} />
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ display: "flex" }}>
+                  {p.team.map((id, i) => {
+                    const e = demoEmployees.find(x => x.id === id);
+                    return <div key={id} style={{ marginInlineEnd: i ? -10 : 0 }}><Avatar p={e} size={30} ring /></div>;
+                  })}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12.5, color: C.warm, fontWeight: 700 }}>
+                  <Calendar size={14} /> {p.due}
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   מעקב משמרות ומיקום
+   ============================================================ */
+
+function Tracking() {
+  const [sel, setSel] = useState(null);
+  return (
+    <div style={{ padding: 26, display: "grid", gridTemplateColumns: "1fr 320px", gap: 18 }} className="wh-track">
+      <div style={{ ...card, padding: 0, overflow: "hidden", minHeight: 460 }}>
+        <div style={{ padding: "16px 20px", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 10 }}>
+          <Navigation size={18} color={C.brand} />
+          <h3 style={{ fontSize: 15.5, fontWeight: 800, color: C.text, margin: 0 }}>מפת שטח חיה</h3>
+          <Pill color={C.good} soft>3 עובדים פעילים</Pill>
+          <span style={{ marginInlineStart: "auto", fontSize: 12, color: C.faint, display: "flex", alignItems: "center", gap: 5 }}>
+            <Radio size={13} color={C.good} /> מתעדכן בזמן אמת
+          </span>
+        </div>
+        <div style={{ position: "relative", height: 420, background: `linear-gradient(160deg, #0e1620, #0a1018)`, overflow: "hidden" }}>
+          <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, opacity: 0.4 }}>
+            <defs>
+              <pattern id="g" width="44" height="44" patternUnits="userSpaceOnUse">
+                <path d="M44 0H0V44" fill="none" stroke={C.line} strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#g)" />
+          </svg>
+          {sites.map(s => {
+            const e = s.worker ? demoEmployees.find(x => x.id === s.worker) : null;
+            const isWh = s.status === "מחסן";
+            return (
+              <button key={s.id} onClick={() => setSel(s)} style={{
+                position: "absolute", insetInlineEnd: `${s.x}%`, top: `${s.y}%`, transform: "translate(50%,-50%)",
+                background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
+              }}>
+                <div style={{ position: "relative" }}>
+                  {!isWh && <span style={{ position: "absolute", inset: -7, borderRadius: 99, border: `2px solid ${e?.color}`, opacity: 0.5, animation: "whPulse 2s infinite" }} />}
+                  <div style={{ width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center",
+                    background: isWh ? C.panel2 : `linear-gradient(135deg, ${e.color}, ${e.color}aa)`,
+                    border: isWh ? `1px solid ${C.line}` : "none", boxShadow: isWh ? "none" : `0 6px 18px ${e.color}55` }}>
+                    {isWh ? <MapPin size={19} color={C.sub} /> : <Wrench size={19} color="#0b0f14" />}
+                  </div>
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 700, color: C.text, background: `${C.bg}cc`, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap" }}>{s.name}</span>
+              </button>
+            );
+          })}
+          {sel && (
+            <div style={{ position: "absolute", insetInlineStart: 16, bottom: 16, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, width: 230, boxShadow: "0 12px 40px rgba(0,0,0,.5)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <strong style={{ fontSize: 14, color: C.text }}>{sel.name}</strong>
+                <span style={{ marginInlineStart: "auto", fontSize: 11.5, color: C.faint }}>{sel.city}</span>
+              </div>
+              {sel.worker ? (() => { const e = demoEmployees.find(x => x.id === sel.worker); return (
+                <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                  <Avatar p={e} size={32} />
+                  <div style={{ lineHeight: 1.25 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{e.name}</div>
+                    <div style={{ fontSize: 11.5, color: C.good }}>בעבודה באתר</div>
+                  </div>
+                </div>
+              ); })() : <div style={{ fontSize: 12.5, color: C.sub }}>מחסן ציוד מרכזי</div>}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div style={{ ...card, padding: 18 }}>
+        <SectionHead title="משמרות היום" />
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14 }}>
+          {demoEmployees.map(e => {
+            const site = sites.find(s => s.worker === e.id);
+            return (
+              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 8px", borderRadius: 11, background: C.panel2, border: `1px solid ${C.lineSoft}` }}>
+                <Avatar p={e} size={36} />
+                <div style={{ lineHeight: 1.3, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{e.name}</div>
+                  <div style={{ fontSize: 11.5, color: C.sub, display: "flex", alignItems: "center", gap: 4 }}>
+                    {site ? <><MapPin size={11} /> {site.name}</> : <><Clock size={11} /> {e.status}</>}
+                  </div>
+                </div>
+                <div style={{ marginInlineStart: "auto" }}><StatusDot status={e.status} /></div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   עוזר AI
+   ============================================================ */
+
+function AIAssistant() {
+  const [chat, setChat] = useState(aiSeed);
+  const [draft, setDraft] = useState("");
+  const [typing, setTyping] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: "smooth" }); }, [chat, typing]);
+
+  const reply = (q) => {
+    const map = {
+      "סכם לי את עדכוני הצוות מהיום": "📋 סיכום עדכוני הצוות:\n\n• אבי כהן השלים אבן דרך בפרויקט המובייל — גרסה לבדיקות מוכנה.\n• יוסי פרץ ממתין לאישור תשתית באתר הבנייה בפתח תקווה.\n• מאיה ברק שלחה הצעת מחיר ללקוח הארגוני.\n\n⚠️ שים לב: 2 פרויקטים מתקרבים לדדליין השבוע.",
+      "מי הטכנאים הזמינים מחר?": "👷 זמינות צוות שטח למחר:\n\n• אבי כהן — פנוי מ-08:00, מסיים פגישת לקוח ב-10:00.\n• יוסי פרץ — עמוס (פרויקט מרכז לוגיסטי).\n• רון אלון (קבלן) — חצי יום, זמין אחה\"צ.\n\nהמלצה: שבץ את אבי למשימה הדחופה בהרצליה.",
+      "בנה תוכנית עבודה לפרויקט המובייל": "🏗️ תוכנית עבודה — השקת אפליקציית מובייל:\n\nשלב 1 · סיום פיצ'רים פתוחים — צוות פיתוח\nשלב 2 · בדיקות QA ותיקוני באגים — אבי + יוסי\nשלב 3 · העלאה לחנויות (Android/iOS) — אבי\nשלב 4 · ניטור והשקה שיווקית — נועה + מאיה\n\nיעד סיום: 12 ביוני · 7 משימות נותרו.",
+      "אילו פרויקטים בסיכון לאיחור?": "🚨 פרויקטים בסיכון:\n\n1. בניית מרכז לוגיסטי (35%) — קצב נמוך מהצפוי, דדליין 28/6.\n2. קמפיין שיווק רבעוני (90%) — דדליין מאוד קרוב (1/6), 3 משימות נותרו.\n\nהמלצה: הוסף משאב לפרויקט המרכז הלוגיסטי השבוע.",
+    };
+    return map[q] || "קיבלתי 👍 אני מנתח את הנתונים מהמערכת — פרויקטים, משמרות ועדכוני צוות — ואחזור עם תשובה מסודרת. (זהו אב-טיפוס; בגרסה המלאה אתחבר ל-API של Claude לעיבוד אמיתי.)";
+  };
+
+  const send = (text) => {
+    const q = (text ?? draft).trim();
+    if (!q) return;
+    setChat(c => [...c, { me: true, t: q }]);
+    setDraft(""); setTyping(true);
+    setTimeout(() => { setTyping(false); setChat(c => [...c, { me: false, t: reply(q) }]); }, 1200);
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: `radial-gradient(circle at 50% -10%, ${C.brand}10, ${C.bg})` }}>
+      <div ref={ref} style={{ flex: 1, overflowY: "auto", padding: "26px 0" }}>
+        <div style={{ maxWidth: 760, margin: "0 auto", padding: "0 24px", display: "flex", flexDirection: "column", gap: 16 }}>
+          {chat.map((m, i) => (
+            <div key={i} style={{ display: "flex", gap: 12, flexDirection: m.me ? "row-reverse" : "row" }}>
+              {!m.me && (
+                <div style={{ width: 38, height: 38, borderRadius: 12, flexShrink: 0, background: `linear-gradient(135deg, ${C.brand}, ${C.violet})`, display: "grid", placeItems: "center", boxShadow: `0 6px 18px ${C.brand}44` }}>
+                  <Sparkles size={20} color="#0b0f14" />
+                </div>
+              )}
+              <div style={{
+                maxWidth: "78%", padding: "13px 17px", borderRadius: 18, fontSize: 14.5, lineHeight: 1.65, whiteSpace: "pre-line",
+                background: m.me ? `linear-gradient(135deg, ${C.brand}, ${C.brand2})` : C.panel,
+                color: m.me ? "#06212e" : C.text, fontWeight: m.me ? 600 : 500,
+                border: m.me ? "none" : `1px solid ${C.line}`,
+              }}>{m.t}</div>
+            </div>
+          ))}
+          {typing && (
+            <div style={{ display: "flex", gap: 12 }}>
+              <div style={{ width: 38, height: 38, borderRadius: 12, background: `linear-gradient(135deg, ${C.brand}, ${C.violet})`, display: "grid", placeItems: "center" }}><Sparkles size={20} color="#0b0f14" /></div>
+              <div style={{ padding: "16px 18px", borderRadius: 18, background: C.panel, border: `1px solid ${C.line}`, display: "flex", gap: 5 }}>
+                {[0, 1, 2].map(i => <span key={i} style={{ width: 8, height: 8, borderRadius: 99, background: C.sub, animation: `whBlink 1.2s ${i * 0.2}s infinite` }} />)}
+              </div>
+            </div>
+          )}
+          {chat.length <= 1 && (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 8 }}>
+              {aiSuggestions.map(s => (
+                <button key={s} onClick={() => send(s)} style={{
+                  textAlign: "start", padding: "14px 16px", borderRadius: 14, cursor: "pointer", fontFamily: FONT,
+                  background: C.panel, border: `1px solid ${C.line}`, color: C.text, fontSize: 13.5, fontWeight: 600,
+                  display: "flex", alignItems: "center", gap: 10, transition: "all .15s",
+                }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = `${C.brand}66`; e.currentTarget.style.background = C.panel2; }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = C.line; e.currentTarget.style.background = C.panel; }}>
+                  <ArrowUpRight size={16} color={C.brand} /> {s}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div style={{ padding: "16px 0 22px", borderTop: `1px solid ${C.line}`, background: `${C.bg}aa`, backdropFilter: "blur(8px)" }}>
+        <div style={{ maxWidth: 760, margin: "0 auto", padding: "0 24px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 16, padding: "8px 8px 8px 18px" }}>
+            <Sparkles size={19} color={C.brand} />
+            <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === "Enter" && send()}
+              placeholder="שאל את העוזר החכם כל דבר..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: C.text, fontFamily: FONT, fontSize: 14.5 }} />
+            <button onClick={() => send()} style={{ width: 42, height: 42, borderRadius: 12, background: `linear-gradient(135deg, ${C.brand}, ${C.violet})`, border: "none", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: `0 4px 16px ${C.brand}55` }}>
+              <Send size={19} color="#06212e" style={{ transform: "scaleX(-1)" }} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   סגנונות משותפים
+   ============================================================ */
+
+const card = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18 };
+const primaryBtn = {
+  display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 12,
+  background: `linear-gradient(135deg, ${C.brand}, ${C.brand2})`, color: "#06212e", border: "none",
+  fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer", boxShadow: `0 6px 18px ${C.brand}44`,
+};
+const ghostBtn = {
+  display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 12,
+  background: C.panel2, color: C.text, border: `1px solid ${C.line}`,
+  fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: "pointer",
+};
+
+/* ============================================================
+   מסך בחירת תעשייה
+   ============================================================ */
+
+function IndustryScreen({ onSelect }) {
+  return (
+    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px", fontFamily: FONT }}>
+      {/* לוגו */}
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 52 }}>
+        <div style={{ width: 56, height: 56, borderRadius: 17, background: `linear-gradient(135deg, ${C.brand}, ${C.brand2})`, display: "grid", placeItems: "center", boxShadow: `0 14px 36px ${C.brand}44` }}>
+          <Zap size={30} color="#0b0f14" strokeWidth={2.4} />
+        </div>
+        <div>
+          <div style={{ fontSize: 30, fontWeight: 900, color: C.text, letterSpacing: "-1px" }}>WorkHub</div>
+          <div style={{ fontSize: 13, color: C.faint, fontWeight: 600 }}>מרחב עבודה ארגוני</div>
+        </div>
+      </div>
+
+      <div style={{ textAlign: "center", marginBottom: 40 }}>
+        <h2 style={{ fontSize: 24, fontWeight: 800, color: C.text, margin: "0 0 10px", letterSpacing: "-0.5px" }}>באיזה תחום עוסק העסק שלך?</h2>
+        <p style={{ fontSize: 15, color: C.sub, margin: 0 }}>WorkHub יתאים את עצמו לתפקידים, לתהליכים ולשפה של התחום שלך</p>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, maxWidth: 920, width: "100%" }}>
+        {INDUSTRIES.map(ind => (
+          <button key={ind.id} onClick={() => onSelect(ind)} style={{
+            background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18,
+            padding: "22px 20px", cursor: "pointer", textAlign: "start", fontFamily: FONT,
+            transition: "all .2s ease", display: "flex", flexDirection: "column", gap: 14,
+            boxShadow: "none",
+          }}
+            onMouseEnter={e => {
+              e.currentTarget.style.borderColor = `${ind.color}66`;
+              e.currentTarget.style.transform = "translateY(-4px)";
+              e.currentTarget.style.boxShadow = `0 14px 40px ${ind.color}20`;
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.borderColor = C.line;
+              e.currentTarget.style.transform = "none";
+              e.currentTarget.style.boxShadow = "none";
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ width: 50, height: 50, borderRadius: 15, background: `${ind.color}18`, border: `1px solid ${ind.color}30`, display: "grid", placeItems: "center" }}>
+                <ind.Icon size={26} color={ind.color} strokeWidth={1.8} />
+              </div>
+              <ChevronLeft size={18} color={C.faint} />
+            </div>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: C.text, marginBottom: 5, letterSpacing: "-0.3px" }}>{ind.name}</div>
+              <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.5 }}>{ind.desc}</div>
+            </div>
+            <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+              {ind.employees.slice(0, 3).map(e => (
+                <span key={e.id} style={{ fontSize: 11, fontWeight: 700, color: C.faint, background: C.panel2, padding: "3px 9px", borderRadius: 99, border: `1px solid ${C.lineSoft}` }}>{e.role}</span>
+              ))}
+              {ind.employees.length > 3 && <span style={{ fontSize: 11, fontWeight: 700, color: C.faint, background: C.panel2, padding: "3px 9px", borderRadius: 99, border: `1px solid ${C.lineSoft}` }}>+{ind.employees.length - 3}</span>}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   מסך כניסה
+   ============================================================ */
+
+function LoginScreen({ industry, onLogin, onBack }) {
+  const [selEmp, setSelEmp] = useState(null);
+  const [pwd, setPwd] = useState("");
+  const [err, setErr] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
+
+  const tryLogin = () => {
+    if (!selEmp) return;
+    if (pwd === selEmp.password) {
+      onLogin(selEmp);
+    } else {
+      setErr("סיסמה שגויה, נסה שוב");
+      setPwd("");
+    }
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px", fontFamily: FONT, position: "relative" }}>
+      {/* כפתור חזרה */}
+      <button onClick={onBack} style={{
+        position: "absolute", top: 24, insetInlineEnd: 24,
+        background: C.panel2, border: `1px solid ${C.line}`, borderRadius: 11,
+        padding: "8px 16px", color: C.sub, fontFamily: FONT, fontSize: 13.5, fontWeight: 700,
+        cursor: "pointer", display: "flex", alignItems: "center", gap: 7,
+      }}>
+        <ChevronRight size={16} /> חזרה לבחירת תחום
+      </button>
+
+      {/* כרטיס כניסה */}
+      <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 22, padding: "28px 30px", width: "100%", maxWidth: 500, boxShadow: "0 24px 80px rgba(0,0,0,.4)" }}>
+
+        {/* כותרת החברה */}
+        <div style={{ display: "flex", alignItems: "center", gap: 13, marginBottom: 24, paddingBottom: 20, borderBottom: `1px solid ${C.lineSoft}` }}>
+          <div style={{ width: 48, height: 48, borderRadius: 14, background: `${industry.color}18`, border: `1px solid ${industry.color}30`, display: "grid", placeItems: "center", flexShrink: 0 }}>
+            <industry.Icon size={24} color={industry.color} strokeWidth={1.9} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: C.text, letterSpacing: "-0.3px" }}>{industry.company}</div>
+            <div style={{ fontSize: 12, color: C.faint, marginTop: 2 }}>{industry.name} · WorkHub</div>
+          </div>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: `linear-gradient(135deg, ${C.brand}, ${C.brand2})`, display: "grid", placeItems: "center" }}>
+            <Zap size={18} color="#0b0f14" strokeWidth={2.4} />
+          </div>
+        </div>
+
+        {/* בחירת עובד */}
+        <div style={{ marginBottom: selEmp ? 0 : 4 }}>
+          <div style={{ fontSize: 12.5, color: C.faint, fontWeight: 800, marginBottom: 10, letterSpacing: "0.2px" }}>מי אתה? בחר את הפרופיל שלך</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            {industry.employees.map(e => {
+              const on = selEmp?.id === e.id;
+              return (
+                <button key={e.id} onClick={() => { setSelEmp(e); setErr(""); setPwd(""); }} style={{
+                  display: "flex", alignItems: "center", gap: 12, padding: "10px 13px", borderRadius: 13,
+                  border: `1px solid ${on ? e.color + "55" : C.lineSoft}`,
+                  background: on ? `${e.color}10` : C.panel2,
+                  cursor: "pointer", fontFamily: FONT, transition: "all .14s", textAlign: "start",
+                }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 11, flexShrink: 0, background: `linear-gradient(135deg, ${e.color}, ${e.color}99)`, display: "grid", placeItems: "center", color: "#0b0f14", fontWeight: 800, fontSize: 14 }}>{e.initials}</div>
+                  <div style={{ lineHeight: 1.3, flex: 1 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{e.name}</div>
+                    <div style={{ fontSize: 12, color: C.sub }}>{e.role}</div>
+                  </div>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 10px", borderRadius: 99, background: `${e.color}18`, color: e.color, whiteSpace: "nowrap" }}>
+                    {LEVEL_LABEL[e.level]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* שדה סיסמה */}
+        {selEmp && (
+          <div style={{ borderTop: `1px solid ${C.lineSoft}`, paddingTop: 18, marginTop: 18 }}>
+            <div style={{ fontSize: 12.5, color: C.faint, fontWeight: 800, marginBottom: 10 }}>סיסמה עבור {selEmp.name}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.bg, border: `1px solid ${err ? C.bad : C.line}`, borderRadius: 12, padding: "0 12px", height: 48, marginBottom: err ? 6 : 12, transition: "border-color .15s" }}>
+              <Lock size={16} color={C.faint} />
+              <input
+                type={showPwd ? "text" : "password"}
+                value={pwd}
+                onChange={e => { setPwd(e.target.value); setErr(""); }}
+                onKeyDown={e => e.key === "Enter" && tryLogin()}
+                placeholder="הזן סיסמה..."
+                style={{ flex: 1, background: "none", border: "none", outline: "none", color: C.text, fontFamily: FONT, fontSize: 15 }}
+                autoFocus
+              />
+              <button onClick={() => setShowPwd(v => !v)} style={{ background: "none", border: "none", color: C.faint, cursor: "pointer", display: "grid", placeItems: "center", padding: 4 }}>
+                {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+            {err && <div style={{ fontSize: 12.5, color: C.bad, marginBottom: 10, fontWeight: 700, display: "flex", alignItems: "center", gap: 5 }}>
+              <AlertTriangle size={13} /> {err}
+            </div>}
+            <button onClick={tryLogin} style={{ ...primaryBtn, width: "100%", justifyContent: "center", fontSize: 15, padding: "12px 0" }}>
+              <LogIn size={18} /> כניסה למערכת
+            </button>
+            <div style={{ fontSize: 11.5, color: C.faint, textAlign: "center", marginTop: 12, lineHeight: 1.5 }}>
+              💡 סיסמת דמו: שם פרטי באנגלית + 1<br />
+              <span style={{ color: selEmp.color }}>לדוגמה: {selEmp.password}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   אפליקציה ראשית
+   ============================================================ */
+
+function App() {
+  const [appState, setAppState] = useState("industry"); // "industry" | "login" | "app"
+  const [industry, setIndustry] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [active, setActive] = useState("dashboard");
+  const [mobileNav, setMobileNav] = useState(false);
+
+  const globalStyles = `
+    @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap');
+    * { box-sizing: border-box; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-thumb { background: ${C.line}; border-radius: 99px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    input::placeholder { color: ${C.faint}; }
+    @keyframes whPulse { 0%{transform:scale(1);opacity:.5} 70%{transform:scale(1.8);opacity:0} 100%{opacity:0} }
+    @keyframes whBlink { 0%,60%,100%{opacity:.3;transform:translateY(0)} 30%{opacity:1;transform:translateY(-3px)} }
+    .wh-icon-btn:hover { color: ${C.text} !important; border-color: ${C.brand}55 !important; }
+    @media (max-width: 920px) {
+      .wh-2col, .wh-track { grid-template-columns: 1fr !important; }
+      .wh-chat-list { width: 240px !important; }
+    }
+    @media (max-width: 720px) {
+      .wh-menu { display: grid !important; }
+      .wh-search { width: 0 !important; padding: 0 !important; }
+      .wh-chat-list { display: none !important; }
+    }
+  `;
+
+  const handleSelectIndustry = (ind) => {
+    setIndustry(ind);
+    setAppState("login");
+  };
+
+  const handleLogin = (user) => {
+    setCurrentUser(user);
+    const allowed = NAV_PERMS[user.level] || NAV_PERMS.worker;
+    setActive(allowed[0]);
+    setAppState("app");
+  };
+
+  const handleLogout = () => {
+    setAppState("industry");
+    setIndustry(null);
+    setCurrentUser(null);
+    setActive("dashboard");
+  };
+
+  if (appState === "industry") {
+    return (
+      <div dir="rtl" style={{ fontFamily: FONT }}>
+        <style>{globalStyles}</style>
+        <IndustryScreen onSelect={handleSelectIndustry} />
+      </div>
+    );
+  }
+
+  if (appState === "login") {
+    return (
+      <div dir="rtl" style={{ fontFamily: FONT }}>
+        <style>{globalStyles}</style>
+        <LoginScreen industry={industry} onLogin={handleLogin} onBack={() => setAppState("industry")} />
+      </div>
+    );
+  }
+
+  const ic = industry?.color || C.brand;
+
+  const titles = {
+    dashboard: { t: "לוח בקרה",      s: "מבט-על על הפעילות הארגונית בזמן אמת" },
+    chat:      { t: "מרכז תקשורת",   s: "צ'אטים, ערוצים ועדכוני צוות במקום אחד" },
+    projects:  { t: "פרויקטים",      s: "תכנון, משימות ומעקב התקדמות" },
+    tracking:  { t: "משמרות ומיקום", s: "מי בשטח, איפה, ומה הסטטוס" },
+    ai:        { t: "עוזר חכם",      s: "סיכומים, תכנון ותהליכי עבודה אוטומטיים" },
+  };
+
+  return (
+    <div dir="rtl" style={{ fontFamily: FONT, background: C.bg, color: C.text, height: "100vh", display: "flex", overflow: "hidden" }}>
+      <style>{globalStyles}</style>
+
+      <main style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden" }}>
+        <TopBar title={titles[active]?.t} sub={titles[active]?.s} onMenu={() => setMobileNav(true)}>
+          {/* פרטי חברה ותפקיד */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.panel2, border: `1px solid ${C.line}`, borderRadius: 11, padding: "6px 12px 6px 8px" }}>
+            <div style={{ width: 26, height: 26, borderRadius: 7, background: `${ic}18`, border: `1px solid ${ic}30`, display: "grid", placeItems: "center" }}>
+              <industry.Icon size={14} color={ic} strokeWidth={2} />
+            </div>
+            <div style={{ lineHeight: 1.2 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: C.text }}>{industry.company}</div>
+              <div style={{ fontSize: 10.5, color: C.faint }}>{currentUser.role}</div>
+            </div>
+          </div>
+        </TopBar>
+
+        <div style={{ flex: 1, overflowY: active === "chat" || active === "ai" ? "hidden" : "auto", minHeight: 0 }}>
+          {active === "dashboard" && <Dashboard go={setActive} currentUser={currentUser} />}
+          {active === "chat"      && <ChatView />}
+          {active === "projects"  && <Projects />}
+          {active === "tracking"  && <Tracking />}
+          {active === "ai"        && <AIAssistant />}
+        </div>
+      </main>
+
+      {/* סרגל צד — דסקטופ */}
+      <div style={{ display: "contents" }}>
+        <Sidebar
+          active={active}
+          setActive={(id) => { setActive(id); setMobileNav(false); }}
+          collapsed={null}
+          userLevel={currentUser.level}
+          currentUser={currentUser}
+          industryColor={ic}
+          onLogout={handleLogout}
+        />
+      </div>
+
+      {/* ניווט מובייל */}
+      {mobileNav && (
+        <>
+          <div onClick={() => setMobileNav(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 49 }} />
+          <Sidebar
+            active={active}
+            setActive={(id) => { setActive(id); setMobileNav(false); }}
+            collapsed={false}
+            onClose={() => setMobileNav(false)}
+            userLevel={currentUser.level}
+            currentUser={currentUser}
+            industryColor={ic}
+            onLogout={handleLogout}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+try {
+  const root = ReactDOM.createRoot(document.getElementById("root"));
+  root.render(h(App));
+} catch (e) {
+  document.getElementById("root").innerHTML =
+    '<div style="color:#fb7185;padding:30px;font-family:sans-serif">שגיאה בטעינה: ' + e.message + '</div>';
+}
+</script>
+</body>
+</html>
