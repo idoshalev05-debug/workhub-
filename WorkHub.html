@@ -197,6 +197,60 @@ const aiSuggestions = [
   "אילו פרויקטים בסיכון לאיחור?",
 ];
 
+const channelSeedMessages = {
+  c1: [
+    { from: 1, t: "בוקר טוב לכולם! פגישת צוות ביום שלישי בשעה 10:00", time: "08:30" },
+    { from: 2, t: "מאשר השתתפות 👍", time: "08:45" },
+    { from: 3, t: "אני בחוץ ביום שלישי, אפשר לקבל סיכום?", time: "09:02" },
+    { from: 1, t: "כמובן, אשלח סיכום אחרי הפגישה", time: "09:10" },
+  ],
+  c2: [
+    { from: 2, t: "הצוות יוצא לאתר ב-07:00 בבוקר", time: "06:55" },
+    { from: 4, t: "בדרך, אנחנו כ-20 דקות", time: "07:18" },
+    { from: 2, t: "מצוין, מחכה לכם שם", time: "07:20" },
+    { from: 4, t: "הגענו, מתחילים", time: "07:42" },
+  ],
+  c3: [
+    { from: 3, t: "שלחתי הצעת מחיר ללקוח הגדול", time: "11:08" },
+    { from: 1, t: "נהדר! תעדכני כשיגיב", time: "11:15" },
+  ],
+  c4: [
+    { from: 1, t: "⚠️ לקוח מבקש שירות דחוף — מי פנוי?", time: "10:30" },
+    { from: 4, t: "אני אטפל, מסיים אתר נוכחי ב-12:00", time: "10:35" },
+    { from: 1, t: "תודה, מעדכן את הלקוח", time: "10:36" },
+  ],
+};
+
+const projectTasksInit = {
+  p1: [
+    { id:"t1", name:"אפיון דרישות", done:true },
+    { id:"t2", name:"עיצוב UI/UX", done:true },
+    { id:"t3", name:"פיתוח Backend", done:true },
+    { id:"t4", name:"פיתוח Frontend", done:true },
+    { id:"t5", name:"אינטגרציה API", done:true },
+    { id:"t6", name:"בדיקות QA", done:false },
+    { id:"t7", name:"העלאה לחנויות", done:false },
+  ],
+  p2: [
+    { id:"t1", name:"סקר שטח ותכנון", done:true },
+    { id:"t2", name:"הכנת תשתיות חשמל", done:true },
+    { id:"t3", name:"יציקת רצפה", done:false },
+    { id:"t4", name:"התקנת מדפים ומחסניות", done:false },
+    { id:"t5", name:"מערכת ניהול מלאי", done:false },
+  ],
+  p3: [
+    { id:"t1", name:"אסטרטגיית תוכן", done:true },
+    { id:"t2", name:"קמפיין Google Ads", done:true },
+    { id:"t3", name:"פרסום ברשתות חברתיות", done:true },
+    { id:"t4", name:"סיכום ביצועים ו-ROI", done:false },
+  ],
+  p4: [
+    { id:"t1", name:"מפגש היכרות עם הלקוח", done:true },
+    { id:"t2", name:"אפיון דרישות", done:false },
+    { id:"t3", name:"הצעת מחיר ומצגת", done:false },
+  ],
+};
+
 /* ============================================================
    תעשיות ותפקידים
    ============================================================ */
@@ -581,82 +635,124 @@ function Dashboard({ go, currentUser }) {
    צ'אט
    ============================================================ */
 
-function ChatView() {
-  const [activeId, setActiveId] = useState(2);
-  const [msgs, setMsgs] = useState(seedMessages);
+function ChatView({ industry }) {
+  const [activeChat, setActiveChat] = useState({ type: "dm", id: 2 });
+  const [dmMsgs, setDmMsgs] = useState(seedMessages);
+  const [chanMsgs, setChanMsgs] = useState(channelSeedMessages);
   const [draft, setDraft] = useState("");
   const scrollRef = useRef(null);
-  const active = dms.find(d => d.id === activeId);
-  const list = msgs[activeId] || [];
 
-  useEffect(() => { scrollRef.current?.scrollTo({ top: 1e9, behavior: "smooth" }); }, [activeId, list.length]);
+  const employees = industry?.employees || demoEmployees;
+  const isDm = activeChat.type === "dm";
+  const activeDm = isDm ? (employees.find(e => e.id === activeChat.id) || dms.find(d => d.id === activeChat.id)) : null;
+  const activeCh = !isDm ? channels.find(c => c.id === activeChat.id) : null;
+  const dmOnline = isDm ? (dms.find(d => d.id === activeChat.id)?.online) : false;
+  const currentMsgs = isDm ? (dmMsgs[activeChat.id] || []) : (chanMsgs[activeChat.id] || []);
+
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 1e9, behavior: "smooth" }); }, [activeChat.id, activeChat.type, currentMsgs.length]);
 
   const send = () => {
     if (!draft.trim()) return;
     const time = new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
-    setMsgs(m => ({ ...m, [activeId]: [...(m[activeId] || []), { me: true, t: draft, time }] }));
+    if (isDm) {
+      setDmMsgs(m => ({ ...m, [activeChat.id]: [...(m[activeChat.id] || []), { me: true, t: draft, time }] }));
+      const saved = draft;
+      setTimeout(() => {
+        setDmMsgs(m => ({ ...m, [activeChat.id]: [...(m[activeChat.id] || []), { me: false, t: "קיבלתי, מטפל בזה 👍", time: new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" }) }] }));
+      }, 1100);
+    } else {
+      setChanMsgs(m => ({ ...m, [activeChat.id]: [...(m[activeChat.id] || []), { from: 0, me: true, t: draft, time }] }));
+    }
     setDraft("");
-    setTimeout(() => {
-      setMsgs(m => ({ ...m, [activeId]: [...(m[activeId] || []), { me: false, t: "קיבלתי, מטפל בזה 👍", time: new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" }) }] }));
-    }, 1100);
   };
+
+  const getEmp = (id) => employees.find(e => e.id === id) || demoEmployees.find(e => e.id === id);
 
   return (
     <div style={{ display: "flex", height: "100%", minHeight: 0 }}>
-      <div className="wh-chat-list" style={{ width: 300, borderInlineStart: `1px solid ${C.line}`, display: "flex", flexDirection: "column", flexShrink: 0 }}>
+      {/* רשימת ערוצים ו-DMs */}
+      <div className="wh-chat-list" style={{ width: 300, borderInlineStart: `1px solid ${C.line}`, display: "flex", flexDirection: "column", flexShrink: 0, overflowY: "auto" }}>
         <div style={{ padding: "16px 16px 8px" }}>
           <div style={{ fontSize: 11, color: C.faint, fontWeight: 800, padding: "4px 6px 8px", letterSpacing: "0.4px" }}>ערוצים</div>
-          {channels.map(ch => (
-            <button key={ch.id} style={chatRow(false)}
-              onMouseEnter={e => e.currentTarget.style.background = C.panel2}
-              onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: C.panel2, display: "grid", placeItems: "center" }}>
-                <ch.icon size={17} color={C.sub} />
-              </div>
-              <div style={{ flex: 1, textAlign: "start", lineHeight: 1.25 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{ch.name}</div>
-                <div style={{ fontSize: 11, color: C.faint }}>{ch.members} חברים</div>
-              </div>
-              {ch.unread > 0 && <span style={badge}>{ch.unread}</span>}
-            </button>
-          ))}
-          <div style={{ fontSize: 11, color: C.faint, fontWeight: 800, padding: "14px 6px 8px", letterSpacing: "0.4px" }}>הודעות ישירות</div>
-          {dms.map(d => (
-            <button key={d.id} onClick={() => setActiveId(d.id)} style={chatRow(activeId === d.id)}
-              onMouseEnter={e => { if (activeId !== d.id) e.currentTarget.style.background = C.panel2; }}
-              onMouseLeave={e => { if (activeId !== d.id) e.currentTarget.style.background = "transparent"; }}>
-              <div style={{ position: "relative" }}>
-                <Avatar p={d} size={38} />
-                {d.online && <span style={{ position: "absolute", bottom: -1, insetInlineEnd: -1, width: 11, height: 11, borderRadius: 99, background: C.good, border: `2px solid ${C.bg}` }} />}
-              </div>
-              <div style={{ flex: 1, textAlign: "start", lineHeight: 1.3, minWidth: 0 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                  <span style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{d.name}</span>
-                  <span style={{ fontSize: 11, color: C.faint }}>{d.time}</span>
+          {channels.map(ch => {
+            const on = !isDm && activeChat.id === ch.id;
+            return (
+              <button key={ch.id} onClick={() => setActiveChat({ type: "channel", id: ch.id })} style={chatRow(on)}
+                onMouseEnter={e => { if (!on) e.currentTarget.style.background = C.panel2; }}
+                onMouseLeave={e => { if (!on) e.currentTarget.style.background = "transparent"; }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: on ? `${C.brand}22` : C.panel2, display: "grid", placeItems: "center" }}>
+                  <ch.icon size={17} color={on ? C.brand : C.sub} />
                 </div>
-                <div style={{ fontSize: 12, color: C.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.last}</div>
-              </div>
-              {d.unread > 0 && <span style={badge}>{d.unread}</span>}
-            </button>
-          ))}
+                <div style={{ flex: 1, textAlign: "start", lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{ch.name}</div>
+                  <div style={{ fontSize: 11, color: C.faint }}>{ch.members} חברים</div>
+                </div>
+                {ch.unread > 0 && <span style={badge}>{ch.unread}</span>}
+              </button>
+            );
+          })}
+          <div style={{ fontSize: 11, color: C.faint, fontWeight: 800, padding: "14px 6px 8px", letterSpacing: "0.4px" }}>הודעות ישירות</div>
+          {dms.map(d => {
+            const emp = employees.find(e => e.id === d.id);
+            const disp = emp ? { ...d, name: emp.name, color: emp.color, initials: emp.initials } : d;
+            const on = isDm && activeChat.id === d.id;
+            return (
+              <button key={d.id} onClick={() => setActiveChat({ type: "dm", id: d.id })} style={chatRow(on)}
+                onMouseEnter={e => { if (!on) e.currentTarget.style.background = C.panel2; }}
+                onMouseLeave={e => { if (!on) e.currentTarget.style.background = "transparent"; }}>
+                <div style={{ position: "relative" }}>
+                  <Avatar p={disp} size={38} />
+                  {d.online && <span style={{ position: "absolute", bottom: -1, insetInlineEnd: -1, width: 11, height: 11, borderRadius: 99, background: C.good, border: `2px solid ${C.bg}` }} />}
+                </div>
+                <div style={{ flex: 1, textAlign: "start", lineHeight: 1.3, minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: C.text }}>{disp.name}</span>
+                    <span style={{ fontSize: 11, color: C.faint }}>{d.time}</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: C.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.last}</div>
+                </div>
+                {d.unread > 0 && <span style={badge}>{d.unread}</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      {/* אזור הודעות */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, background: `radial-gradient(circle at 70% 0%, ${C.panel}, ${C.bg})` }}>
+        {/* כותרת */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 22px", borderBottom: `1px solid ${C.line}` }}>
-          <Avatar p={active} size={40} />
-          <div style={{ lineHeight: 1.25 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>{active.name}</div>
-            <div style={{ fontSize: 12, color: active.online ? C.good : C.faint, fontWeight: 600 }}>{active.online ? "מחובר/ת עכשיו" : "לא מחובר/ת"}</div>
-          </div>
-          <div style={{ marginInlineStart: "auto", display: "flex", gap: 8 }}>
-            <button style={iconBtn}><Phone size={18} /></button>
-            <button style={iconBtn}><MoreHorizontal size={18} /></button>
-          </div>
+          {isDm ? (
+            <>
+              <Avatar p={activeDm} size={40} />
+              <div style={{ lineHeight: 1.25 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>{activeDm?.name}</div>
+                <div style={{ fontSize: 12, color: dmOnline ? C.good : C.faint, fontWeight: 600 }}>{dmOnline ? "מחובר/ת עכשיו" : "לא מחובר/ת"}</div>
+              </div>
+              <div style={{ marginInlineStart: "auto", display: "flex", gap: 8 }}>
+                <button style={iconBtn}><Phone size={18} /></button>
+                <button style={iconBtn}><MoreHorizontal size={18} /></button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: `${C.brand}22`, display: "grid", placeItems: "center" }}>
+                {activeCh && <activeCh.icon size={20} color={C.brand} />}
+              </div>
+              <div style={{ lineHeight: 1.25 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>{activeCh?.name}</div>
+                <div style={{ fontSize: 12, color: C.faint, fontWeight: 600 }}>{activeCh?.members} חברים</div>
+              </div>
+              <div style={{ marginInlineStart: "auto" }}>
+                <button style={iconBtn}><MoreHorizontal size={18} /></button>
+              </div>
+            </>
+          )}
         </div>
 
+        {/* הודעות */}
         <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: "20px 22px", display: "flex", flexDirection: "column", gap: 10 }}>
-          {list.map((m, i) => (
+          {isDm ? currentMsgs.map((m, i) => (
             <div key={i} style={{ display: "flex", justifyContent: m.me ? "flex-start" : "flex-end" }}>
               <div style={{
                 maxWidth: "68%", padding: "9px 14px", borderRadius: 16,
@@ -669,14 +765,39 @@ function ChatView() {
                 <div style={{ fontSize: 10.5, marginTop: 4, opacity: 0.65, textAlign: "start" }}>{m.time}</div>
               </div>
             </div>
-          ))}
+          )) : currentMsgs.map((m, i) => {
+            const sender = m.me ? null : getEmp(m.from);
+            return (
+              <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", flexDirection: m.me ? "row-reverse" : "row" }}>
+                {!m.me && (
+                  sender
+                    ? <Avatar p={sender} size={34} />
+                    : <div style={{ width: 34, height: 34, borderRadius: 10, background: C.panel2, flexShrink: 0 }} />
+                )}
+                <div style={{ maxWidth: "72%" }}>
+                  {!m.me && sender && <div style={{ fontSize: 12, fontWeight: 700, color: sender.color, marginBottom: 4 }}>{sender.name}</div>}
+                  <div style={{
+                    padding: "9px 14px", borderRadius: 14,
+                    background: m.me ? `linear-gradient(135deg, ${C.brand}, ${C.brand2})` : C.panel2,
+                    color: m.me ? "#06212e" : C.text, fontWeight: m.me ? 600 : 500,
+                    fontSize: 14, lineHeight: 1.5, border: m.me ? "none" : `1px solid ${C.line}`,
+                  }}>
+                    {m.t}
+                    <div style={{ fontSize: 10.5, marginTop: 4, opacity: 0.65, textAlign: "start" }}>{m.time}</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
+        {/* קלט */}
         <div style={{ padding: "14px 18px", borderTop: `1px solid ${C.line}` }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, background: C.panel2, border: `1px solid ${C.line}`, borderRadius: 14, padding: "6px 8px 6px 14px" }}>
             <button style={{ ...iconBtn, width: 36, height: 36, background: "none", border: "none" }}><Paperclip size={19} /></button>
             <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === "Enter" && send()}
-              placeholder="כתוב הודעה..." style={{ flex: 1, background: "none", border: "none", outline: "none", color: C.text, fontFamily: FONT, fontSize: 14.5 }} />
+              placeholder={isDm ? "כתוב הודעה..." : `כתוב בערוץ ${activeCh?.name || ""}...`}
+              style={{ flex: 1, background: "none", border: "none", outline: "none", color: C.text, fontFamily: FONT, fontSize: 14.5 }} />
             <button style={{ ...iconBtn, width: 36, height: 36, background: "none", border: "none" }}><Smile size={19} /></button>
             <button onClick={send} style={{ width: 40, height: 40, borderRadius: 11, background: `linear-gradient(135deg, ${C.brand}, ${C.brand2})`, border: "none", display: "grid", placeItems: "center", cursor: "pointer", boxShadow: `0 4px 14px ${C.brand}55` }}>
               <Send size={18} color="#06212e" style={{ transform: "scaleX(-1)" }} />
@@ -700,13 +821,202 @@ const badge = { background: C.warm, color: "#0b0f14", fontSize: 11, fontWeight: 
    פרויקטים
    ============================================================ */
 
-function Projects() {
+function Projects({ industry }) {
+  const [projectList, setProjectList] = useState(projects);
+  const [taskMap, setTaskMap] = useState(projectTasksInit);
   const [filter, setFilter] = useState("הכל");
-  const filters = ["הכל", "בעבודה", "תכנון", "כמעט הושלם"];
-  const shown = filter === "הכל" ? projects : projects.filter(p => p.status === filter);
+  const [selected, setSelected] = useState(null);
+  const [showNew, setShowNew] = useState(false);
+  const [newP, setNewP] = useState({ name: "", client: "", desc: "", due: "", status: "תכנון" });
+  const [newTask, setNewTask] = useState("");
+
+  const employees = industry?.employees || demoEmployees;
+  const filters = ["הכל", "בעבודה", "תכנון", "כמעט הושלם", "הושלם"];
+  const shown = filter === "הכל" ? projectList : projectList.filter(p => p.status === filter);
+
+  const toggleTask = (pid, tid) => {
+    setTaskMap(m => {
+      const tasks = (m[pid] || []).map(t => t.id === tid ? { ...t, done: !t.done } : t);
+      const done = tasks.filter(t => t.done).length;
+      const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+      setProjectList(pl => pl.map(p => p.id === pid ? { ...p, tasks: { done, total: tasks.length }, progress } : p));
+      return { ...m, [pid]: tasks };
+    });
+  };
+
+  const addTask = (pid) => {
+    if (!newTask.trim()) return;
+    const tid = "t" + Date.now();
+    setTaskMap(m => {
+      const tasks = [...(m[pid] || []), { id: tid, name: newTask.trim(), done: false }];
+      setProjectList(pl => pl.map(p => {
+        if (p.id !== pid) return p;
+        const progress = Math.round((p.tasks.done / tasks.length) * 100);
+        return { ...p, tasks: { done: p.tasks.done, total: tasks.length }, progress };
+      }));
+      return { ...m, [pid]: tasks };
+    });
+    setNewTask("");
+  };
+
+  const deleteTask = (pid, tid) => {
+    setTaskMap(m => {
+      const tasks = (m[pid] || []).filter(t => t.id !== tid);
+      const done = tasks.filter(t => t.done).length;
+      const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+      setProjectList(pl => pl.map(p => p.id === pid ? { ...p, tasks: { done, total: tasks.length }, progress } : p));
+      return { ...m, [pid]: tasks };
+    });
+  };
+
+  const createProject = () => {
+    if (!newP.name.trim()) return;
+    const pid = "p" + Date.now();
+    const colors = [C.brand, C.warm, C.good, C.violet, C.bad];
+    const proj = {
+      id: pid, name: newP.name, client: newP.client, desc: newP.desc,
+      due: newP.due, status: newP.status, progress: 0,
+      color: colors[projectList.length % colors.length],
+      team: [], tasks: { done: 0, total: 0 },
+    };
+    setProjectList(pl => [...pl, proj]);
+    setTaskMap(m => ({ ...m, [pid]: [] }));
+    setNewP({ name: "", client: "", desc: "", due: "", status: "תכנון" });
+    setShowNew(false);
+  };
+
+  /* מסך פרטי פרויקט */
+  if (selected) {
+    const p = projectList.find(x => x.id === selected);
+    const tasks = taskMap[selected] || [];
+    const teamEmps = p.team.map(id => employees.find(e => e.id === id)).filter(Boolean);
+    return (
+      <div style={{ padding: 26, display: "flex", flexDirection: "column", gap: 18 }}>
+        <button onClick={() => setSelected(null)} style={{ ...ghostBtn, alignSelf: "flex-start", gap: 6 }}>
+          <ChevronRight size={16} /> חזרה לפרויקטים
+        </button>
+
+        <div style={{ ...card, padding: 24 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+            <div>
+              <h2 style={{ fontSize: 22, fontWeight: 800, color: C.text, margin: "0 0 4px", letterSpacing: "-0.5px" }}>{p.name}</h2>
+              <div style={{ fontSize: 13.5, color: C.sub }}>{p.client}</div>
+            </div>
+            <Pill color={p.color} soft>{p.status}</Pill>
+          </div>
+          {p.desc && <p style={{ fontSize: 13.5, color: C.sub, lineHeight: 1.6, margin: "0 0 14px" }}>{p.desc}</p>}
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 12 }}>
+            {p.due && <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: C.warm, fontWeight: 700 }}><Calendar size={14} /> {p.due}</div>}
+            <div style={{ fontSize: 13, color: C.faint }}>{p.tasks.done}/{p.tasks.total} משימות הושלמו</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: p.color }}>{p.progress}%</div>
+          </div>
+          <div style={{ height: 8, borderRadius: 99, background: C.panel2, overflow: "hidden" }}>
+            <div style={{ width: `${p.progress}%`, height: "100%", borderRadius: 99, background: `linear-gradient(90deg,${p.color},${p.color}aa)`, transition: "width .5s ease" }} />
+          </div>
+        </div>
+
+        <div style={{ ...card, padding: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 800, color: C.text, margin: 0 }}>משימות</h3>
+            <span style={{ fontSize: 12.5, color: C.faint }}>{tasks.filter(t => t.done).length} / {tasks.length} הושלמו</span>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 14 }}>
+            {tasks.map(t => (
+              <div key={t.id} style={{
+                display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", borderRadius: 12,
+                background: t.done ? `${C.good}0d` : C.panel2,
+                border: `1px solid ${t.done ? C.good + "30" : C.lineSoft}`,
+                transition: "all .15s",
+              }}>
+                <button onClick={() => toggleTask(selected, t.id)} style={{
+                  width: 22, height: 22, borderRadius: 7, flexShrink: 0, cursor: "pointer",
+                  background: t.done ? C.good : "transparent",
+                  border: `2px solid ${t.done ? C.good : C.faint}`,
+                  display: "grid", placeItems: "center", padding: 0,
+                }}>
+                  {t.done && <span style={{ fontSize: 13, color: "#0b0f14", fontWeight: 900, lineHeight: 1 }}>✓</span>}
+                </button>
+                <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: t.done ? C.faint : C.text, textDecoration: t.done ? "line-through" : "none" }}>{t.name}</span>
+                <button onClick={() => deleteTask(selected, t.id)} style={{ background: "none", border: "none", cursor: "pointer", color: C.faint, padding: 4, display: "grid", placeItems: "center", borderRadius: 6 }}
+                  onMouseEnter={e => e.currentTarget.style.color = C.bad}
+                  onMouseLeave={e => e.currentTarget.style.color = C.faint}>
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            {tasks.length === 0 && (
+              <div style={{ fontSize: 13.5, color: C.faint, textAlign: "center", padding: "28px 0" }}>
+                אין משימות עדיין — הוסף את הראשונה
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              value={newTask}
+              onChange={e => setNewTask(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && addTask(selected)}
+              placeholder="הוסף משימה חדשה..."
+              style={{ flex: 1, background: C.bg, border: `1px solid ${C.line}`, borderRadius: 10, padding: "10px 14px", color: C.text, fontFamily: FONT, fontSize: 14, outline: "none" }}
+            />
+            <button onClick={() => addTask(selected)} style={primaryBtn}><Plus size={17} /> הוסף</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: 26, display: "flex", flexDirection: "column", gap: 18 }}>
+      {/* מודל פרויקט חדש */}
+      {showNew && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.65)", zIndex: 100, display: "grid", placeItems: "center", padding: 24 }}>
+          <div style={{ ...card, padding: 28, width: "100%", maxWidth: 500, boxShadow: "0 24px 80px rgba(0,0,0,.5)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: C.text, margin: 0 }}>פרויקט חדש</h3>
+              <button onClick={() => setShowNew(false)} style={{ background: "none", border: "none", cursor: "pointer", color: C.sub }}><X size={20} /></button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {[
+                { label: "שם הפרויקט *", key: "name", placeholder: "לדוגמה: השקת אתר חדש" },
+                { label: "לקוח / מזמין", key: "client", placeholder: "שם הלקוח" },
+                { label: "תיאור קצר", key: "desc", placeholder: "מה הפרויקט כולל?" },
+                { label: "תאריך יעד", key: "due", placeholder: "לדוגמה: 30 ביולי" },
+              ].map(f => (
+                <div key={f.key}>
+                  <div style={{ fontSize: 12.5, color: C.faint, fontWeight: 700, marginBottom: 6 }}>{f.label}</div>
+                  <input
+                    value={newP[f.key]}
+                    onChange={e => setNewP(p => ({ ...p, [f.key]: e.target.value }))}
+                    onKeyDown={e => f.key === "due" && e.key === "Enter" && createProject()}
+                    placeholder={f.placeholder}
+                    style={{ width: "100%", background: C.bg, border: `1px solid ${C.line}`, borderRadius: 10, padding: "10px 14px", color: C.text, fontFamily: FONT, fontSize: 14, outline: "none", boxSizing: "border-box" }}
+                  />
+                </div>
+              ))}
+              <div>
+                <div style={{ fontSize: 12.5, color: C.faint, fontWeight: 700, marginBottom: 8 }}>סטטוס</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {["תכנון", "בעבודה", "כמעט הושלם", "הושלם"].map(s => (
+                    <button key={s} onClick={() => setNewP(p => ({ ...p, status: s }))} style={{
+                      padding: "7px 14px", borderRadius: 99, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: "pointer",
+                      border: `1px solid ${newP.status === s ? C.brand : C.line}`,
+                      background: newP.status === s ? `${C.brand}22` : C.panel2,
+                      color: newP.status === s ? C.brand : C.sub,
+                    }}>{s}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
+              <button onClick={createProject} style={{ ...primaryBtn, flex: 1, justifyContent: "center" }}>צור פרויקט</button>
+              <button onClick={() => setShowNew(false)} style={{ ...ghostBtn, flex: 1, justifyContent: "center" }}>ביטול</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Filter size={17} color={C.faint} />
         {filters.map(f => (
@@ -717,12 +1027,12 @@ function Projects() {
             color: filter === f ? C.brand : C.sub,
           }}>{f}</button>
         ))}
-        <button style={{ ...primaryBtn, marginInlineStart: "auto" }}><Plus size={17} /> פרויקט חדש</button>
+        <button onClick={() => setShowNew(true)} style={{ ...primaryBtn, marginInlineStart: "auto" }}><Plus size={17} /> פרויקט חדש</button>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(330px, 1fr))", gap: 18 }}>
         {shown.map(p => (
-          <div key={p.id} style={{ ...card, padding: 0, overflow: "hidden", cursor: "pointer", transition: "transform .18s, border-color .18s" }}
+          <div key={p.id} onClick={() => setSelected(p.id)} style={{ ...card, padding: 0, overflow: "hidden", cursor: "pointer", transition: "transform .18s, border-color .18s" }}
             onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.borderColor = `${p.color}66`; }}
             onMouseLeave={e => { e.currentTarget.style.transform = "none"; e.currentTarget.style.borderColor = C.line; }}>
             <div style={{ height: 5, background: `linear-gradient(90deg, ${p.color}, ${p.color}55)` }} />
@@ -745,17 +1055,23 @@ function Projects() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div style={{ display: "flex" }}>
                   {p.team.map((id, i) => {
-                    const e = demoEmployees.find(x => x.id === id);
+                    const e = employees.find(x => x.id === id) || demoEmployees.find(x => x.id === id);
+                    if (!e) return null;
                     return <div key={id} style={{ marginInlineEnd: i ? -10 : 0 }}><Avatar p={e} size={30} ring /></div>;
                   })}
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12.5, color: C.warm, fontWeight: 700 }}>
+                {p.due && <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12.5, color: C.warm, fontWeight: 700 }}>
                   <Calendar size={14} /> {p.due}
-                </div>
+                </div>}
               </div>
             </div>
           </div>
         ))}
+        {shown.length === 0 && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "48px 0", color: C.faint, fontSize: 14 }}>
+            אין פרויקטים בקטגוריה זו
+          </div>
+        )}
       </div>
     </div>
   );
@@ -765,15 +1081,47 @@ function Projects() {
    מעקב משמרות ומיקום
    ============================================================ */
 
-function Tracking() {
+function Tracking({ industry }) {
+  const employees = industry?.employees || demoEmployees;
   const [sel, setSel] = useState(null);
+  const [shifts, setShifts] = useState(() => {
+    const s = {};
+    employees.forEach(e => {
+      if (["בשטח", "פעיל", "פעילה"].includes(e.status)) {
+        s[e.id] = { active: true, start: "07:30" };
+      }
+    });
+    return s;
+  });
+
+  const activeCount = Object.values(shifts).filter(s => s.active).length;
+
+  const toggleShift = (empId) => {
+    const now = new Date().toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+    setShifts(s => {
+      if (s[empId]?.active) {
+        return { ...s, [empId]: { ...s[empId], active: false, end: now } };
+      }
+      return { ...s, [empId]: { active: true, start: now, end: null } };
+    });
+  };
+
+  const mapPositions = [
+    { x: 30, y: 38, city: "תל אביב" },
+    { x: 55, y: 28, city: "פתח תקווה" },
+    { x: 18, y: 55, city: "ראשון לציון" },
+    { x: 70, y: 42, city: "הרצליה" },
+    { x: 42, y: 62, city: "רחובות" },
+  ];
+
   return (
-    <div style={{ padding: 26, display: "grid", gridTemplateColumns: "1fr 320px", gap: 18 }} className="wh-track">
+    <div style={{ padding: 26, display: "grid", gridTemplateColumns: "1fr 340px", gap: 18 }} className="wh-track">
+      {/* מפה */}
       <div style={{ ...card, padding: 0, overflow: "hidden", minHeight: 460 }}>
         <div style={{ padding: "16px 20px", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 10 }}>
           <Navigation size={18} color={C.brand} />
           <h3 style={{ fontSize: 15.5, fontWeight: 800, color: C.text, margin: 0 }}>מפת שטח חיה</h3>
-          <Pill color={C.good} soft>3 עובדים פעילים</Pill>
+          <Pill color={C.good} soft>{activeCount} עובדים פעילים</Pill>
           <span style={{ marginInlineStart: "auto", fontSize: 12, color: C.faint, display: "flex", alignItems: "center", gap: 5 }}>
             <Radio size={13} color={C.good} /> מתעדכן בזמן אמת
           </span>
@@ -787,61 +1135,97 @@ function Tracking() {
             </defs>
             <rect width="100%" height="100%" fill="url(#g)" />
           </svg>
-          {sites.map(s => {
-            const e = s.worker ? demoEmployees.find(x => x.id === s.worker) : null;
-            const isWh = s.status === "מחסן";
+          {employees.map((e, i) => {
+            const pos = mapPositions[i % mapPositions.length];
+            const isActive = shifts[e.id]?.active;
+            const isSelected = sel?.id === e.id;
             return (
-              <button key={s.id} onClick={() => setSel(s)} style={{
-                position: "absolute", insetInlineEnd: `${s.x}%`, top: `${s.y}%`, transform: "translate(50%,-50%)",
+              <button key={e.id} onClick={() => setSel(isSelected ? null : { ...e, ...pos })} style={{
+                position: "absolute", left: `${pos.x}%`, top: `${pos.y}%`, transform: "translate(-50%,-50%)",
                 background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
+                zIndex: isSelected ? 10 : 1,
               }}>
                 <div style={{ position: "relative" }}>
-                  {!isWh && <span style={{ position: "absolute", inset: -7, borderRadius: 99, border: `2px solid ${e?.color}`, opacity: 0.5, animation: "whPulse 2s infinite" }} />}
-                  <div style={{ width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center",
-                    background: isWh ? C.panel2 : `linear-gradient(135deg, ${e.color}, ${e.color}aa)`,
-                    border: isWh ? `1px solid ${C.line}` : "none", boxShadow: isWh ? "none" : `0 6px 18px ${e.color}55` }}>
-                    {isWh ? <MapPin size={19} color={C.sub} /> : <Wrench size={19} color="#0b0f14" />}
+                  {isActive && <span style={{ position: "absolute", inset: -7, borderRadius: 99, border: `2px solid ${e.color}`, opacity: 0.5, animation: "whPulse 2s infinite" }} />}
+                  <div style={{
+                    width: 42, height: 42, borderRadius: 13, display: "grid", placeItems: "center",
+                    background: `linear-gradient(135deg, ${e.color}, ${e.color}99)`,
+                    boxShadow: isActive ? `0 6px 18px ${e.color}66` : "none",
+                    opacity: isActive ? 1 : 0.35,
+                    border: isSelected ? `2px solid ${C.text}` : "none",
+                  }}>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: "#0b0f14" }}>{e.initials}</span>
                   </div>
                 </div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: C.text, background: `${C.bg}cc`, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap" }}>{s.name}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: C.text, background: `${C.bg}dd`, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap" }}>{pos.city}</span>
               </button>
             );
           })}
           {sel && (
-            <div style={{ position: "absolute", insetInlineStart: 16, bottom: 16, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, width: 230, boxShadow: "0 12px 40px rgba(0,0,0,.5)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <strong style={{ fontSize: 14, color: C.text }}>{sel.name}</strong>
-                <span style={{ marginInlineStart: "auto", fontSize: 11.5, color: C.faint }}>{sel.city}</span>
-              </div>
-              {sel.worker ? (() => { const e = demoEmployees.find(x => x.id === sel.worker); return (
-                <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                  <Avatar p={e} size={32} />
-                  <div style={{ lineHeight: 1.25 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{e.name}</div>
-                    <div style={{ fontSize: 11.5, color: C.good }}>בעבודה באתר</div>
-                  </div>
+            <div style={{ position: "absolute", left: 16, bottom: 16, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, width: 240, boxShadow: "0 12px 40px rgba(0,0,0,.5)" }}>
+              <button onClick={() => setSel(null)} style={{ position: "absolute", top: 10, left: 10, background: "none", border: "none", cursor: "pointer", color: C.faint, padding: 2 }}><X size={15} /></button>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                <Avatar p={sel} size={36} />
+                <div style={{ lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{sel.name}</div>
+                  <div style={{ fontSize: 12, color: C.sub }}>{sel.role}</div>
                 </div>
-              ); })() : <div style={{ fontSize: 12.5, color: C.sub }}>מחסן ציוד מרכזי</div>}
+              </div>
+              <div style={{ fontSize: 12, color: C.faint, display: "flex", alignItems: "center", gap: 5 }}>
+                <MapPin size={12} /> {sel.city}
+                <span style={{ marginInlineStart: "auto", color: shifts[sel.id]?.active ? C.good : C.faint, fontWeight: 700 }}>
+                  {shifts[sel.id]?.active ? "● פעיל" : "○ לא פעיל"}
+                </span>
+              </div>
             </div>
           )}
         </div>
       </div>
 
-      <div style={{ ...card, padding: 18 }}>
-        <SectionHead title="משמרות היום" />
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14 }}>
-          {demoEmployees.map(e => {
-            const site = sites.find(s => s.worker === e.id);
+      {/* פאנל משמרות */}
+      <div style={{ ...card, padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+          <h3 style={{ fontSize: 15.5, fontWeight: 800, color: C.text, margin: 0 }}>משמרות היום</h3>
+          <span style={{ fontSize: 11.5, color: C.faint }}>{new Date().toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" })}</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", maxHeight: 400 }}>
+          {employees.map(e => {
+            const shift = shifts[e.id];
+            const active = shift?.active;
             return (
-              <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 8px", borderRadius: 11, background: C.panel2, border: `1px solid ${C.lineSoft}` }}>
-                <Avatar p={e} size={36} />
-                <div style={{ lineHeight: 1.3, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{e.name}</div>
-                  <div style={{ fontSize: 11.5, color: C.sub, display: "flex", alignItems: "center", gap: 4 }}>
-                    {site ? <><MapPin size={11} /> {site.name}</> : <><Clock size={11} /> {e.status}</>}
+              <div key={e.id} style={{
+                background: active ? `${e.color}10` : C.panel2,
+                border: `1px solid ${active ? e.color + "33" : C.lineSoft}`,
+                borderRadius: 13, padding: "12px 12px 10px", transition: "all .2s",
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                  <Avatar p={e} size={36} />
+                  <div style={{ lineHeight: 1.3, flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</div>
+                    <div style={{ fontSize: 11.5, color: C.sub }}>{e.role}</div>
                   </div>
+                  <StatusDot status={active ? "בשטח" : "מנותקת"} />
                 </div>
-                <div style={{ marginInlineStart: "auto" }}><StatusDot status={e.status} /></div>
+                {shift && (
+                  <div style={{ fontSize: 11.5, color: C.faint, marginBottom: 8, display: "flex", gap: 12 }}>
+                    <span>כניסה: <b style={{ color: C.text }}>{shift.start}</b></span>
+                    {shift.end && <span>יציאה: <b style={{ color: C.text }}>{shift.end}</b></span>}
+                    {active && <span style={{ color: C.good, fontWeight: 700 }}>● פעיל</span>}
+                  </div>
+                )}
+                <button onClick={() => toggleShift(e.id)} style={{
+                  width: "100%", padding: "7px 0", borderRadius: 9,
+                  border: `1px solid ${active ? C.bad + "44" : C.good + "44"}`,
+                  background: active ? `${C.bad}12` : `${C.good}12`,
+                  color: active ? C.bad : C.good,
+                  fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                  transition: "all .15s",
+                }}
+                  onMouseEnter={e => { e.currentTarget.style.opacity = "0.8"; }}
+                  onMouseLeave={e => { e.currentTarget.style.opacity = "1"; }}>
+                  {active ? <><X size={13} /> סיום משמרת</> : <><Clock size={13} /> התחל משמרת</>}
+                </button>
               </div>
             );
           })}
@@ -1234,9 +1618,9 @@ function App() {
 
         <div style={{ flex: 1, overflowY: active === "chat" || active === "ai" ? "hidden" : "auto", minHeight: 0 }}>
           {active === "dashboard" && <Dashboard go={setActive} currentUser={currentUser} />}
-          {active === "chat"      && <ChatView />}
-          {active === "projects"  && <Projects />}
-          {active === "tracking"  && <Tracking />}
+          {active === "chat"      && <ChatView industry={industry} />}
+          {active === "projects"  && <Projects industry={industry} />}
+          {active === "tracking"  && <Tracking industry={industry} />}
           {active === "ai"        && <AIAssistant />}
         </div>
       </main>
